@@ -1,5 +1,6 @@
 plug_files = files(
     'AccountsModel.vala',
+    'GoaAccounts.vala',
     'Dialogs/CaldavDialog.vala',
     'Dialogs/Imap/CamelSession.vala',
     'Dialogs/Imap/ImapDialog.vala',
@@ -27,6 +28,9 @@ shared_module(
         gtk_dep,
         adw_dep,
         edataserver_dep,
+        goa_dep,
+        goa_backend_dep,
+        goa_vapi,
         switchboard_dep,
         ecal_vapi
     ],

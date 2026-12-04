@@ -60,10 +60,24 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
             _("Mail")
         );
 
+        var google_menuitem = new AccountMenuItem (
+            "onlineaccounts-google",
+            _("Google"),
+            _("Mail, Calendars, Tasks and Contacts")
+        );
+
+        var microsoft_menuitem = new AccountMenuItem (
+            "onlineaccounts-microsoft",
+            _("Microsoft"),
+            _("Mail, Calendars, Tasks and Contacts")
+        );
+
         var add_acount_box = new Gtk.Box (VERTICAL, 0) {
             margin_top = 3,
             margin_bottom = 3
         };
+        add_acount_box.append (google_menuitem);
+        add_acount_box.append (microsoft_menuitem);
         add_acount_box.append (caldav_menuitem);
         add_acount_box.append (imap_menuitem);
 
@@ -98,6 +112,16 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
 
         child = frame;
 
+        google_menuitem.clicked.connect (() => {
+            add_account_popover.popdown ();
+            add_goa_account.begin (GoaAccounts.GOOGLE);
+        });
+
+        microsoft_menuitem.clicked.connect (() => {
+            add_account_popover.popdown ();
+            add_goa_account.begin (GoaAccounts.MICROSOFT);
+        });
+
         caldav_menuitem.clicked.connect (() => {
             add_account_popover.popdown ();
             var caldav_dialog = new CaldavDialog () {
@@ -115,6 +139,29 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
         });
     }
 
+    private async void add_goa_account (string provider_type) {
+        try {
+            yield GoaAccounts.get_default ().add_account (provider_type, (Gtk.Widget) get_root ());
+        } catch (Error e) {
+            show_error (_("Could not add account"), _("There was an unexpected error while adding the account."), "onlineaccounts", e.message);
+        }
+    }
+
+    private void show_error (string title, string description, string icon_name, string details) {
+        var error_dialog = new Granite.MessageDialog (
+            title,
+            description,
+            new ThemedIcon.with_default_fallbacks (icon_name),
+            Gtk.ButtonsType.CLOSE
+        ) {
+            badge_icon = new ThemedIcon ("dialog-error"),
+            transient_for = (Gtk.Window) get_root ()
+        };
+        error_dialog.show_error_details (details);
+        error_dialog.response.connect (error_dialog.destroy);
+        error_dialog.present ();
+    }
+
     private Gtk.Widget create_account_row (GLib.Object object) {
         var e_source = (E.Source) object;
 
@@ -130,6 +177,8 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
             icon_name = "onlineaccounts-%s".printf (collection_source.backend_name);
         }
 
+        var is_goa = GoaAccounts.is_goa_source (e_source);
+
         var label = new Gtk.Label (e_source.display_name) {
             halign = Gtk.Align.START,
             hexpand = true
@@ -139,6 +188,18 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
         var image = new Gtk.Image.from_icon_name (icon_name) {
             use_fallback = true
         };
+
+        if (is_goa) {
+            // Pick the provider icon (Google, Microsoft…) rather than the generic EDS backend name
+            GoaAccounts.get_default ().get_provider_type.begin (e_source, (obj, res) => {
+                var provider_type = GoaAccounts.get_default ().get_provider_type.end (res);
+                if (provider_type == GoaAccounts.GOOGLE) {
+                    image.icon_name = "onlineaccounts-google";
+                } else if (provider_type == GoaAccounts.MICROSOFT || provider_type == "windows_live" || provider_type == "exchange") {
+                    image.icon_name = "onlineaccounts-microsoft";
+                }
+            });
+        }
         image.add_css_class (Granite.STYLE_CLASS_LARGE_ICONS);
 
         var remove_button = new Gtk.Button.from_icon_name ("edit-delete-symbolic") {
@@ -148,6 +209,7 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
 
         Gtk.Button? edit_button = null;
         if (
+            is_goa ||
             e_source.has_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT) ||
             (
                 e_source.has_extension (E.SOURCE_EXTENSION_COLLECTION) &&
@@ -194,7 +256,17 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
 
             message_dialog.response.connect ((res) => {
                 if (res == Gtk.ResponseType.ACCEPT) {
-                    e_source.remove.begin (null);
+                    if (is_goa) {
+                        GoaAccounts.get_default ().remove_account.begin (e_source, (obj, res) => {
+                            try {
+                                GoaAccounts.get_default ().remove_account.end (res);
+                            } catch (Error e) {
+                                show_error (_("Remove account failed"), _("There was an unexpected error while removing “%s”.").printf (e_source.display_name), icon_name, e.message);
+                            }
+                        });
+                    } else {
+                        e_source.remove.begin (null);
+                    }
                 }
                 message_dialog.destroy ();
             });
@@ -204,7 +276,15 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
 
         if (edit_button != null) {
             edit_button.clicked.connect (() => {
-                if (e_source.has_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT)) {
+                if (is_goa) {
+                    GoaAccounts.get_default ().show_account.begin (e_source, (Gtk.Widget) get_root (), (obj, res) => {
+                        try {
+                            GoaAccounts.get_default ().show_account.end (res);
+                        } catch (Error e) {
+                            show_error (_("Edit account failed"), _("There was an unexpected error while reading the configuration of '%s'.").printf (e_source.display_name), icon_name, e.message);
+                        }
+                    });
+                } else if (e_source.has_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT)) {
                     var imap_dialog = new ImapDialog () {
                         transient_for = (Gtk.Window) get_root ()
                     };
