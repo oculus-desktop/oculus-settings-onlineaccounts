@@ -17,6 +17,8 @@ hicolor_dir = join_paths(datadir, 'icons', 'hicolor')
 add_project_arguments(
     '-DGETTEXT_PACKAGE="@0@"'.format(gettext_name),
     '-DG_LOG_DOMAIN="@0@"'.format(gettext_name),
+    '-DGOA_API_IS_SUBJECT_TO_CHANGE',
+    '-DGOA_BACKEND_API_IS_SUBJECT_TO_CHANGE',
     language:'c'
 )
 
