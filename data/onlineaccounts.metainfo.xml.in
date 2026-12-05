@@ -9,24 +9,24 @@
   <icon type="stock">io.elementary.settings.onlineaccounts</icon>
   <name>Online Accounts Settings</name>
   <summary>Manage online accounts and connected applications</summary>
+  <description>
+    <p>Based on upstream work by elementary, Inc.</p>
+  </description>
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/elementary/settings-onlineaccounts/8.0.0/data/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-settings-onlineaccounts/HEAD/data/screenshot.png</image>
     </screenshot>
   </screenshots>
 
-  <url type="bugtracker">https://github.com/elementary/settings-onlineaccounts/issues</url>
-  <url type="donation">https://elementary.io/get-involved#funding</url>
-  <url type="help">https://github.com/elementary/settings-onlineaccounts/discussions</url>
-  <url type="homepage">https://elementary.io/</url>
-  <url type="translate">https://l10n.elementary.io/engage/settings/</url>
+  <url type="bugtracker">https://github.com/oculus-desktop/os-image/issues</url>
+  <url type="help">https://oculusdesktop.com/help</url>
+  <url type="homepage">https://oculusdesktop.com/</url>
 
-  <developer id="org.elementaryos">
-    <name>elementary, Inc.</name>
+  <developer id="com.oculusdesktop">
+    <name>Oculus Desktop Project</name>
   </developer>
-  <project_group>elementary</project_group>
-  <update_contact>contact_at_elementary.io</update_contact>
+  <project_group>Oculus Desktop</project_group>
 
   <releases>
     <release version="8.0.2" date="2025-05-27" urgency="medium">
@@ -37,7 +37,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-onlineaccounts/issues/303">CalDav SSL URL without port doesn't get connection</issue>
+        <issue>CalDav SSL URL without port doesn't get connection</issue>
       </issues>
     </release>
 
@@ -70,7 +70,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-onlineaccounts/issues/232">IMAP: Add support for RealTrashPath and RealJunkPath</issue>
+        <issue>IMAP: Add support for RealTrashPath and RealJunkPath</issue>
       </issues>
     </release>
 
@@ -83,7 +83,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/settings-onlineaccounts/pull/253">Fix use imap username for smtp</issue>
+        <issue>Fix use imap username for smtp</issue>
       </issues>
     </release>
 
