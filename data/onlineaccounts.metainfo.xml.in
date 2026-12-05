@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="addon">
-  <id>io.elementary.settings.onlineaccounts</id>
-  <extends>io.elementary.settings</extends>
-  <translation type="gettext">io.elementary.settings.onlineaccounts</translation>
+  <id>com.oculusdesktop.settings.onlineaccounts</id>
+  <extends>com.oculusdesktop.settings</extends>
+  <translation type="gettext">com.oculusdesktop.settings.onlineaccounts</translation>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-2.0+</project_license>
 
-  <icon type="stock">io.elementary.settings.onlineaccounts</icon>
+  <icon type="stock">com.oculusdesktop.settings.onlineaccounts</icon>
   <name>Online Accounts Settings</name>
   <summary>Manage online accounts and connected applications</summary>
   <description>
@@ -29,6 +29,11 @@
   <project_group>Oculus Desktop</project_group>
 
   <releases>
+    <release version="27.0" date="2026-12-05" urgency="medium">
+      <description>
+        <p>Part of Oculus Desktop 27.0.</p>
+      </description>
+    </release>
     <release version="8.0.2" date="2025-05-27" urgency="medium">
       <description>
         <p>Minor updates:</p>

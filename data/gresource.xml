@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/io/elementary/settings/onlineaccounts">
+  <gresource prefix="/com/oculusdesktop/settings/onlineaccounts">
     <file compressed="true">plug.css</file>
   </gresource>
-  <gresource prefix="/io/elementary/settings/icons">
+  <gresource prefix="/com/oculusdesktop/settings/icons">
     <file alias="32x32/categories/onlineaccounts.svg" compressed="true" preprocess="xml-stripblanks">icons/32.svg</file>
     <file alias="32x32@2/categories/onlineaccounts.svg" compressed="true" preprocess="xml-stripblanks">icons/32.svg</file>
     <file alias="48x48/categories/onlineaccounts.svg" compressed="true" preprocess="xml-stripblanks">icons/48.svg</file>

@@ -1,10 +1,10 @@
 project(
     'onlineaccounts',
     'vala', 'c',
-    version: '8.0.2'
+    version: '27.0'
 )
 
-gettext_name = 'io.elementary.settings.' + meson.project_name()
+gettext_name = 'com.oculusdesktop.settings.' + meson.project_name()
 gnome = import('gnome')
 i18n = import('i18n')
 

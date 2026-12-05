@@ -23,7 +23,7 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
 
     public MainView () {
         Object (
-            icon: new ThemedIcon ("io.elementary.settings.onlineaccounts"),
+            icon: new ThemedIcon ("com.oculusdesktop.settings.onlineaccounts"),
             title: _("Online Accounts")
         );
     }
@@ -165,7 +165,7 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
     private Gtk.Widget create_account_row (GLib.Object object) {
         var e_source = (E.Source) object;
 
-        var icon_name = "io.elementary.settings.onlineaccounts";
+        var icon_name = "com.oculusdesktop.settings.onlineaccounts";
         if (e_source.has_extension (E.SOURCE_EXTENSION_TASK_LIST)) {
             icon_name = "onlineaccounts-tasks";
         } else if (e_source.has_extension (E.SOURCE_EXTENSION_CALENDAR)) {
