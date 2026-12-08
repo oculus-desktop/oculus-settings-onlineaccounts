@@ -71,7 +71,15 @@ public class OnlineAccounts.GoaAccounts : Object {
         }
 
         var provider = Goa.Provider.get_for_provider_type (object.account.provider_type);
-        yield provider.show_account (yield get_client (), object, parent, null);
+        var goa_client = yield get_client ();
+        try {
+            yield provider.show_account (goa_client, object, parent, null);
+        } catch (Error e) {
+            // The user closing the account dialog is not an error
+            if (!(e is Goa.Error.DIALOG_DISMISSED)) {
+                throw e;
+            }
+        }
     }
 
     public async void remove_account (E.Source e_source) throws Error {
