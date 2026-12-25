@@ -240,11 +240,43 @@ private void test_remove () {
 }
 
 public int main (string[] args) {
-    // Only under private-session.sh, so that the person's own accounts are never listed or removed
-    assert_true (Environment.get_variable ("HOME") == Environment.get_variable ("TEST_HOME"));
+    // A home, a runtime folder and a session bus of the test's own, so that the person's own accounts are never listed
+    // or removed. The services the bus starts (evolution-data-server) inherit all of it.
+    string home;
+    try {
+        home = DirUtils.make_tmp ("accounts-XXXXXX");
+    } catch (FileError e) {
+        error (e.message);
+    }
+    Environment.set_variable ("HOME", home, true);
+    Environment.set_variable ("XDG_CONFIG_HOME", home + "/config", true);
+    Environment.set_variable ("XDG_DATA_HOME", home + "/data", true);
+    Environment.set_variable ("XDG_CACHE_HOME", home + "/cache", true);
+    Environment.set_variable ("XDG_RUNTIME_DIR", home + "/run", true);
+    DirUtils.create (home + "/run", 0700);
+    Environment.set_variable ("GSETTINGS_BACKEND", "memory", true);
+    Environment.set_variable ("GDK_DEBUG", "no-portals", true);
+    Environment.set_variable ("ADW_DISABLE_PORTAL", "1", true);
+    Environment.set_variable ("GIO_USE_VFS", "local", true);
+    // No system services either
+    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + home + "/no-system-bus", true);
+
     Test.init (ref args);
+    var x11 = Environment.get_variable ("DISPLAY");
+    var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
+    var test_bus = new TestDBus (TestDBusFlags.NONE);
+    test_bus.add_service_dir ("/usr/share/dbus-1/services");
+    test_bus.up (); // which forgets the display
+    if (x11 != null) {
+        Environment.set_variable ("DISPLAY", x11, true);
+    }
+    if (wayland != null) {
+        Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
+    }
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
     if (!Gtk.init_check ()) {
+        DirUtils.remove (home + "/run");
+        DirUtils.remove (home);
         return 77;
     }
     Adw.init ();
@@ -345,5 +377,11 @@ User=kim-out
 
     loop.quit ();
     keyring.join ();
+    test_bus.stop ();
+    try {
+        new Subprocess (SubprocessFlags.NONE, "rm", "-rf", home).wait ();
+    } catch (Error e) {
+        warning (e.message);
+    }
     return result;
 }

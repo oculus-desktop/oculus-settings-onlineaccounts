@@ -14,6 +14,7 @@ test_dependencies = [
     ecal_vapi,
 ]
 
+if find_program('dbus-daemon', required: false).found()
 test('dialogs', executable(
     'test-dialogs',
     'DialogsTest.vala',
@@ -24,10 +25,11 @@ test('dialogs', executable(
     dependencies: test_dependencies,
     build_by_default: false,
 ), timeout: 60)
+endif
 
 # The list of accounts, over a real evolution-data-server registry that only sees a temporary home
-dbus_run_session = find_program('dbus-run-session', required: false)
-if dbus_run_session.found()
+dbus_daemon = find_program('dbus-daemon', required: false)
+if dbus_daemon.found()
     accounts_test = executable(
         'test-accounts',
         'AccountsTest.vala',
@@ -38,9 +40,7 @@ if dbus_run_session.found()
         dependencies: test_dependencies,
         build_by_default: false,
     )
-    test('accounts', find_program('private-session.sh'),
-        args: [dbus_run_session, accounts_test],
-        depends: accounts_test,
+    test('accounts', accounts_test,
         timeout: 90,
     )
 endif

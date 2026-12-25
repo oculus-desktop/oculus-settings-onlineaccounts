@@ -211,12 +211,32 @@ void test_goa () {
     parent.destroy ();
 }
 
+/* A session bus of the test's own and no system bus: the real ones are never used.
+ * Kept until the process ends, when its daemon is stopped with it */
+TestDBus private_bus;
+
+void start_bus () {
+    var x11 = Environment.get_variable ("DISPLAY");
+    var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
+    private_bus = new TestDBus (TestDBusFlags.NONE);
+    private_bus.add_service_dir ("/usr/share/dbus-1/services"); // as any session bus has
+    private_bus.up (); // which forgets the display
+    if (x11 != null) {
+        Environment.set_variable ("DISPLAY", x11, true);
+    }
+    if (wayland != null) {
+        Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
+    }
+    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/system-bus", true);
+}
+
 public int main (string[] args) {
     // The person's own accounts and keyring are not looked at
     Environment.set_variable ("GSETTINGS_BACKEND", "memory", true);
     Environment.set_variable ("GDK_DEBUG", "no-portals", true);
     Environment.set_variable ("ADW_DISABLE_PORTAL", "1", true);
     Test.init (ref args);
+    start_bus ();
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
     if (!Gtk.init_check ()) {
         return 77;
