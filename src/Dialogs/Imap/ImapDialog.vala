@@ -380,8 +380,7 @@ public class OnlineAccounts.ImapDialog : PagedDialog {
         this.source = account_source;
         var credentials_provider = new E.SourceCredentialsProvider (registry);
 
-        E.NamedParameters account_credentials;
-        credentials_provider.lookup_sync (account_source, null, out account_credentials);
+        var account_credentials = lookup_credentials (credentials_provider, account_source);
         if (account_credentials != null) {
             login_page.password = account_credentials.get (E.SOURCE_CREDENTIAL_PASSWORD);
         }
@@ -423,8 +422,7 @@ public class OnlineAccounts.ImapDialog : PagedDialog {
                                 smtp_port_spin.value = transport_auth_extension.port;
                             }
 
-                            E.NamedParameters transport_credentials;
-                            credentials_provider.lookup_sync (transport_source, null, out transport_credentials);
+                            var transport_credentials = lookup_credentials (credentials_provider, transport_source);
 
                             if (transport_credentials == null) {
                                 smtp_no_credentials.active = true;
@@ -465,6 +463,17 @@ public class OnlineAccounts.ImapDialog : PagedDialog {
             /* set the display name as last value to avoid having
             it overwritten by event handlers in login_page */
             login_page.display_name = account_source.display_name;
+        }
+    }
+
+    /* Null when no password is stored, which the provider reports as an error */
+    private static E.NamedParameters? lookup_credentials (E.SourceCredentialsProvider provider, E.Source source) throws Error {
+        try {
+            E.NamedParameters credentials;
+            provider.lookup_sync (source, null, out credentials);
+            return credentials;
+        } catch (IOError.NOT_FOUND e) {
+            return null;
         }
     }
 

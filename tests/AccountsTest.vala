@@ -1,0 +1,348 @@
+/* The list of accounts and what its buttons do. The accounts are source files in a temporary home, read by a
+ * real evolution-data-server registry on a private bus; GNOME Online Accounts is a fake on that bus. */
+
+[DBus (name = "org.freedesktop.DBus.ObjectManager")]
+public class FakeObjectManager : Object {
+    public HashTable<ObjectPath, HashTable<string, HashTable<string, Variant>>> get_managed_objects () throws Error {
+        var properties = new HashTable<string, Variant> (str_hash, str_equal);
+        properties.insert ("Id", new Variant.string ("account_1"));
+        properties.insert ("ProviderType", new Variant.string ("google"));
+        properties.insert ("ProviderName", new Variant.string ("Google"));
+        properties.insert ("Identity", new Variant.string ("kim@example.test"));
+        properties.insert ("PresentationIdentity", new Variant.string ("kim@example.test"));
+
+        var interfaces = new HashTable<string, HashTable<string, Variant>> (str_hash, str_equal);
+        interfaces.insert ("org.gnome.OnlineAccounts.Account", properties);
+
+        var objects = new HashTable<ObjectPath, HashTable<string, HashTable<string, Variant>>> (str_hash, str_equal);
+        objects.insert (new ObjectPath ("/org/gnome/OnlineAccounts/Accounts/account_1"), interfaces);
+        return objects;
+    }
+}
+
+[DBus (name = "org.gnome.OnlineAccounts.Account")]
+public class FakeAccount : Object {
+    [DBus (visible = false)]
+    public int removed = 0;
+    [DBus (visible = false)]
+    public bool refuse = true;
+
+    public void remove () throws Error {
+        if (refuse) {
+            throw new IOError.FAILED ("Not today");
+        }
+        removed++;
+    }
+}
+
+/* A keyring with nothing in it */
+[DBus (name = "org.freedesktop.Secret.Service")]
+public class FakeSecrets : Object {
+    public ObjectPath[] collections { owned get { return {}; } }
+
+    public void open_session (
+        string algorithm, Variant input, out Variant output, out ObjectPath result
+    ) throws Error {
+        // Asked for encryption first, the caller falls back to none
+        if (algorithm != "plain") {
+            throw new DBusError.NOT_SUPPORTED ("Only plain sessions");
+        }
+        output = new Variant.string ("");
+        result = new ObjectPath ("/org/freedesktop/secrets/session/1");
+    }
+
+    public void search_items (
+        HashTable<string, string> attributes, out ObjectPath[] unlocked, out ObjectPath[] locked
+    ) throws Error {
+        unlocked = {};
+        locked = {};
+    }
+}
+
+private FakeAccount account;
+private Gtk.Window window;
+private OnlineAccounts.Plug plug;
+
+private void write_source (string uid, string name, string rest) {
+    var dir = Path.build_filename (Environment.get_variable ("XDG_CONFIG_HOME"), "evolution", "sources");
+    DirUtils.create_with_parents (dir, 0700);
+    try {
+        FileUtils.set_contents (
+            Path.build_filename (dir, uid + ".source"),
+            "[Data Source]\nDisplayName=%s\nEnabled=true\nParent=\n\n%s".printf (name, rest)
+        );
+    } catch (Error e) {
+        error (e.message);
+    }
+}
+
+/* The row of the account with this name */
+private Gtk.ListBoxRow? row (string name) {
+    var rows = find_all (window, typeof (Gtk.ListBoxRow));
+    for (var i = 0; i < rows.length; i++) {
+        if (find_label (rows[i], name) != null) {
+            return (Gtk.ListBoxRow) rows[i];
+        }
+    }
+    return null;
+}
+
+private Gtk.Button? row_button (string name, string tooltip) {
+    var buttons = find_all (row (name), typeof (Gtk.Button));
+    for (var i = 0; i < buttons.length; i++) {
+        if (((Gtk.Button) buttons[i]).tooltip_text == tooltip) {
+            return (Gtk.Button) buttons[i];
+        }
+    }
+    return null;
+}
+
+private string row_icon (string name) {
+    return ((Gtk.Image) find_all (row (name), typeof (Gtk.Image))[0]).icon_name;
+}
+
+/* The visible window of this type, once it is there */
+private Gtk.Window wait_for_window (Type type) {
+    Gtk.Window? found = null;
+    wait_for (() => {
+        foreach (unowned var toplevel in Gtk.Window.list_toplevels ()) {
+            if (toplevel.get_type ().is_a (type) && toplevel.visible) {
+                found = (Gtk.Window) toplevel;
+                return true;
+            }
+        }
+        return false;
+    });
+    return found;
+}
+
+private void test_plug () {
+    assert (plug.code_name == "com.oculusdesktop.settings.onlineaccounts");
+    assert (plug.supported_settings.has_key ("accounts/online"));
+    assert (plug.get_widget () == plug.get_widget ());
+
+    Gee.TreeMap<string, string>? results = null;
+    plug.search.begin ("", (obj, res) => results = plug.search.end (res));
+    wait_for (() => results != null);
+    assert (results.size == 4);
+    assert (results.has_key ("Online Accounts → IMAP"));
+}
+
+private void test_rows () {
+    wait_for (() => row ("Work calendar") != null && row ("Kim's mail") != null && row ("kim@example.test") != null);
+    // Local folders are not accounts
+    assert (row ("On This Computer") == null);
+    // Neither are the parts of a mail account
+    assert (row ("Kim identity") == null && row ("Kim transport") == null);
+
+    assert (row_icon ("Work calendar") == "onlineaccounts-webdav");
+    assert (row_icon ("Kim's mail") == "onlineaccounts-mail");
+    wait_for (() => row_icon ("kim@example.test") == "onlineaccounts-google");
+    assert (row_button ("Work calendar", "Edit this account") != null);
+    // Other kinds of collection can only be removed
+    assert (row_button ("Other service", "Edit this account") == null);
+    assert (row_button ("Other service", "Remove this account") != null);
+}
+
+private void test_add_menu () {
+    var items = find_all (window, typeof (OnlineAccounts.AccountMenuItem));
+    assert (items.length == 4);
+    var names = "";
+    for (var i = 0; i < items.length; i++) {
+        names += ((OnlineAccounts.AccountMenuItem) items[i]).primary_label + " ";
+    }
+    assert (names == "Google Microsoft CalDAV IMAP ");
+
+    ((Gtk.Button) items[2]).clicked ();
+    var caldav = wait_for_window (typeof (OnlineAccounts.CaldavDialog));
+    assert (caldav.transient_for == window);
+    caldav.destroy ();
+
+    ((Gtk.Button) items[3]).clicked ();
+    var imap = wait_for_window (typeof (OnlineAccounts.ImapDialog));
+    assert (imap.transient_for == window);
+    imap.destroy ();
+}
+
+private void test_edit_mail () {
+    row_button ("Kim's mail", "Edit this account").clicked ();
+    var dialog = wait_for_window (typeof (OnlineAccounts.ImapDialog));
+    assert (text_of (dialog, "Real Name") == "Kim Example");
+    assert (text_of (dialog, "Email") == "kim@example.test");
+    assert (text_of (dialog, "Account Display Name") == "Kim's mail");
+    // No password is stored, so it is asked for before going on
+    assert (text_of (dialog, "Password") == "");
+    assert (!button (dialog, "Next").sensitive);
+    type_into (dialog, "Password", "test-only");
+    button (dialog, "Next").clicked ();
+    wait_for (() => find_label (dialog, "Server URL:") != null);
+
+    assert (text_of (dialog, "Server URL:") == "imap.invalid");
+    assert (text_of (dialog, "Server URL:", 1) == "smtp.invalid");
+    assert (text_of (dialog, "Username:") == "kim-in");
+    assert (((Gtk.SpinButton) field (dialog, "Port:")).value == 1993);
+    assert (((Gtk.SpinButton) field (dialog, "Port:", 1)).value == 1587);
+    // Nor for sending, which is what "no authentication required" leaves behind
+    var checks = find_all (dialog, typeof (Gtk.CheckButton));
+    assert (((Gtk.CheckButton) checks[0]).active);
+    dialog.destroy ();
+}
+
+private void test_edit_caldav () {
+    row_button ("Work calendar", "Edit this account").clicked ();
+    var dialog = wait_for_window (typeof (OnlineAccounts.CaldavDialog));
+    assert (text_of (dialog, "Server URL") == "https://127.0.0.1:1/calendars/");
+    assert (text_of (dialog, "User Name") == "kim");
+    dialog.destroy ();
+}
+
+private void test_remove () {
+    row_button ("Work calendar", "Remove this account").clicked ();
+    var dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
+    assert (dialog.primary_text == "Remove “Work calendar” from this device");
+    dialog.response (Gtk.ResponseType.CANCEL);
+    wait_for (() => !dialog.visible);
+    assert (row ("Work calendar") != null);
+
+    row_button ("Work calendar", "Remove this account").clicked ();
+    dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
+    dialog.response (Gtk.ResponseType.ACCEPT);
+    wait_for (() => row ("Work calendar") == null);
+    var file = Path.build_filename (Environment.get_variable ("XDG_CONFIG_HOME"), "evolution", "sources", "caldav.source");
+    wait_for (() => !FileUtils.test (file, EXISTS));
+    assert (row ("Kim's mail") != null);
+
+    // Online Accounts owns its accounts, so it is the one asked to remove them; a refusal is shown
+    row_button ("kim@example.test", "Remove this account").clicked ();
+    dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
+    dialog.response (Gtk.ResponseType.ACCEPT);
+    Granite.MessageDialog? failed = null;
+    wait_for (() => {
+        foreach (unowned var toplevel in Gtk.Window.list_toplevels ()) {
+            var message = toplevel as Granite.MessageDialog;
+            if (message != null && message.visible && message.primary_text == "Remove account failed") {
+                failed = message;
+            }
+        }
+        return failed != null;
+    });
+    assert ("kim@example.test" in failed.secondary_text);
+    failed.response (Gtk.ResponseType.CLOSE);
+    wait_for (() => !failed.visible);
+    assert (row ("kim@example.test") != null);
+
+    account.refuse = false;
+    row_button ("kim@example.test", "Remove this account").clicked ();
+    dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
+    dialog.response (Gtk.ResponseType.ACCEPT);
+    wait_for (() => account.removed == 1);
+}
+
+public int main (string[] args) {
+    // Only under private-session.sh, so that the person's own accounts are never listed or removed
+    assert (Environment.get_variable ("HOME") == Environment.get_variable ("TEST_HOME"));
+    Test.init (ref args);
+    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
+    if (!Gtk.init_check ()) {
+        return 77;
+    }
+    Adw.init ();
+    Granite.init ();
+
+    write_source ("caldav", "Work calendar", """[Collection]
+BackendName=webdav
+Identity=kim
+
+[WebDAV Backend]
+ResourcePath=/calendars/
+
+[Security]
+Method=tls
+
+[Authentication]
+Host=127.0.0.1
+Port=1
+User=kim
+""");
+    write_source ("mail-account", "Kim's mail", """[Mail Account]
+BackendName=imapx
+IdentityUid=mail-identity
+
+[Security]
+Method=ssl-on-alternate-port
+
+[Authentication]
+Host=imap.invalid
+Port=1993
+User=kim-in
+""");
+    write_source ("mail-identity", "Kim identity", """[Mail Identity]
+Address=kim@example.test
+Name=Kim Example
+
+[Mail Submission]
+TransportUid=mail-transport
+""");
+    write_source ("mail-transport", "Kim transport", """[Mail Transport]
+BackendName=smtp
+
+[Security]
+Method=starttls-on-standard-port
+
+[Authentication]
+Host=smtp.invalid
+Port=1587
+User=kim-out
+""");
+    write_source ("google", "Google account", "[GNOME Online Accounts]\nAccountId=account_1\n\n[Collection]\nBackendName=google\nCalendarEnabled=false\nContactsEnabled=false\nMailEnabled=false\n");
+    write_source ("other", "Other service", "[Collection]\nBackendName=none\nCalendarEnabled=false\nContactsEnabled=false\nMailEnabled=false\n");
+
+    account = new FakeAccount ();
+    try {
+        var bus = Bus.get_sync (BusType.SESSION);
+        bus.exit_on_close = false;
+        bus.register_object ("/org/gnome/OnlineAccounts", new FakeObjectManager ());
+        bus.register_object ("/org/gnome/OnlineAccounts/Accounts/account_1", account);
+        bus.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+            new Variant ("(su)", "org.gnome.OnlineAccounts", 0), null, DBusCallFlags.NONE, -1);
+    } catch (Error e) {
+        error (e.message);
+    }
+
+    // The dialogs ask the keyring with blocking calls, so it answers from a thread of its own
+    var context = new MainContext ();
+    var loop = new MainLoop (context);
+    var ready = 0;
+    var keyring = new Thread<void> ("keyring", () => {
+        context.push_thread_default ();
+        try {
+            var bus = Bus.get_sync (BusType.SESSION);
+            bus.register_object ("/org/freedesktop/secrets", new FakeSecrets ());
+            bus.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                new Variant ("(su)", "org.freedesktop.secrets", 0), null, DBusCallFlags.NONE, -1);
+        } catch (Error e) {
+            error (e.message);
+        }
+        AtomicInt.set (ref ready, 1);
+        loop.run ();
+    });
+    while (AtomicInt.get (ref ready) == 0) {
+        Thread.usleep (1000);
+    }
+
+    plug = new OnlineAccounts.Plug ();
+    window = new Gtk.Window () { child = plug.get_widget () };
+    window.present ();
+
+    Test.add_func ("/plug", test_plug);
+    Test.add_func ("/accounts/rows", test_rows);
+    Test.add_func ("/accounts/add-menu", test_add_menu);
+    Test.add_func ("/accounts/edit-mail", test_edit_mail);
+    Test.add_func ("/accounts/edit-caldav", test_edit_caldav);
+    Test.add_func ("/accounts/remove", test_remove);
+    var result = Test.run ();
+
+    loop.quit ();
+    keyring.join ();
+    return result;
+}

@@ -459,10 +459,14 @@ public class OnlineAccounts.CaldavDialog : PagedDialog {
         this.source = collection_source;
         var credentials_provider = new E.SourceCredentialsProvider (registry);
 
-        E.NamedParameters collection_credentials;
-        credentials_provider.lookup_sync (collection_source, null, out collection_credentials);
-        if (collection_credentials != null) {
-            password_entry.text = collection_credentials.get (E.SOURCE_CREDENTIAL_PASSWORD);
+        try {
+            E.NamedParameters collection_credentials;
+            credentials_provider.lookup_sync (collection_source, null, out collection_credentials);
+            if (collection_credentials != null) {
+                password_entry.text = collection_credentials.get (E.SOURCE_CREDENTIAL_PASSWORD);
+            }
+        } catch (IOError.NOT_FOUND e) {
+            // No password stored: the form is filled without one
         }
 
         /* load configuration from collection_source */
