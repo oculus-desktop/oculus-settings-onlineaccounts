@@ -24,7 +24,8 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
     public MainView () {
         Object (
             icon: new ThemedIcon ("com.oculusdesktop.settings.onlineaccounts"),
-            title: _("Online Accounts")
+            title: _("Online Accounts"),
+            description: _("Connect accounts so apps can use their mail, calendars, tasks and contacts.")
         );
     }
 
