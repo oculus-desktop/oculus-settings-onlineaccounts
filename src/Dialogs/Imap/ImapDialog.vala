@@ -424,10 +424,15 @@ public class OnlineAccounts.ImapDialog : PagedDialog {
 
                             var transport_credentials = lookup_credentials (credentials_provider, transport_source);
 
+                            // Sharing the IMAP credentials would replace an SMTP user that differs
+                            var same_user = ((E.SourceAuthentication) transport_source.get_extension (E.SOURCE_EXTENSION_AUTHENTICATION)).user ==
+                                ((E.SourceAuthentication) account_source.get_extension (E.SOURCE_EXTENSION_AUTHENTICATION)).user;
+
                             if (transport_credentials == null) {
+                                use_imap_credentials.active = same_user;
                                 smtp_no_credentials.active = true;
 
-                            } else if (account_credentials != null && account_credentials.get (E.SOURCE_CREDENTIAL_PASSWORD) == transport_credentials.get (E.SOURCE_CREDENTIAL_PASSWORD)) {
+                            } else if (same_user && account_credentials != null && account_credentials.get (E.SOURCE_CREDENTIAL_PASSWORD) == transport_credentials.get (E.SOURCE_CREDENTIAL_PASSWORD)) {
                                 use_imap_credentials.active = true;
 
                             } else {

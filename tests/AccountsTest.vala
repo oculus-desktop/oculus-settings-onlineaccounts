@@ -186,6 +186,9 @@ private void test_edit_mail () {
     // Nor for sending, which is what "no authentication required" leaves behind
     var checks = find_all (dialog, typeof (Gtk.CheckButton));
     assert_true (((Gtk.CheckButton) checks[0]).active);
+    // Its own user name is kept, not replaced by the IMAP one
+    assert_cmpstr (text_of (dialog, "Username:", 1), CompareOperator.EQ, "kim-out");
+    assert_false (((Gtk.CheckButton) checks[1]).active);
     dialog.destroy ();
 }
 
