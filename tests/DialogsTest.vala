@@ -6,24 +6,24 @@ void test_caldav_form () {
     var login = button (dialog, "Log In");
     var warning = find_label (dialog, "Invalid URL");
     var revealer = (Gtk.Revealer) warning.get_parent ();
-    assert (!login.sensitive);
+    assert_false (login.sensitive);
 
     type_into (dialog, "Server URL", "ftp://example.test");
     type_into (dialog, "User Name", "kim");
-    assert (revealer.reveal_child);
-    assert (!login.sensitive);
+    assert_true (revealer.reveal_child);
+    assert_false (login.sensitive);
 
     type_into (dialog, "Server URL", "not a url");
-    assert (revealer.reveal_child);
+    assert_true (revealer.reveal_child);
 
     type_into (dialog, "Server URL", "https://dav.example.test/");
-    assert (!revealer.reveal_child);
-    assert (login.sensitive);
+    assert_false (revealer.reveal_child);
+    assert_true (login.sensitive);
 
     type_into (dialog, "User Name", "");
-    assert (!login.sensitive);
+    assert_false (login.sensitive);
     type_into (dialog, "Server URL", "");
-    assert (!revealer.reveal_child);
+    assert_false (revealer.reveal_child);
     dialog.destroy ();
 }
 
@@ -35,9 +35,9 @@ void test_caldav_unreachable () {
     type_into (dialog, "User Name", "kim");
     button (dialog, "Log In").clicked ();
     // The user name is offered as the account's name
-    assert (text_of (dialog, "Account Display Name") == "kim");
+    assert_cmpstr (text_of (dialog, "Account Display Name"), CompareOperator.EQ, "kim");
     wait_for (() => find_label (dialog, "Could not fetch calendars") != null);
-    assert (!button (dialog, "Save").sensitive);
+    assert_false (button (dialog, "Save").sensitive);
     button (dialog, "Back").clicked ();
     dialog.destroy ();
 }
@@ -46,22 +46,22 @@ void test_imap_login_page () {
     var dialog = new OnlineAccounts.ImapDialog ();
     dialog.present ();
     var next = button (dialog, "Next");
-    assert (!next.sensitive);
+    assert_false (next.sensitive);
 
     type_into (dialog, "Real Name", "Kim Example");
     type_into (dialog, "Email", "kim");
     type_into (dialog, "Password", "secret");
     // Not an address
-    assert (!next.sensitive);
+    assert_false (next.sensitive);
     type_into (dialog, "Email", "kim@example.test");
-    assert (next.sensitive);
-    assert (text_of (dialog, "Account Display Name") == "kim@example.test");
+    assert_true (next.sensitive);
+    assert_cmpstr (text_of (dialog, "Account Display Name"), CompareOperator.EQ, "kim@example.test");
 
     type_into (dialog, "Password", "");
-    assert (!next.sensitive);
+    assert_false (next.sensitive);
     type_into (dialog, "Password", "secret");
     type_into (dialog, "Real Name", "");
-    assert (!next.sensitive);
+    assert_false (next.sensitive);
     dialog.destroy ();
 }
 
@@ -75,51 +75,55 @@ void test_imap_server_page () {
 
     // Guessed from the address
     wait_for (() => find_label (dialog, "Server URL:") != null);
-    assert (text_of (dialog, "Server URL:") == "imap.example.test");
-    assert (text_of (dialog, "Server URL:", 1) == "smtp.example.test");
-    assert (text_of (dialog, "Username:") == "kim@example.test");
+    assert_cmpstr (text_of (dialog, "Server URL:"), CompareOperator.EQ, "imap.example.test");
+    assert_cmpstr (text_of (dialog, "Server URL:", 1), CompareOperator.EQ, "smtp.example.test");
+    assert_cmpstr (text_of (dialog, "Username:"), CompareOperator.EQ, "kim@example.test");
     var save = button (dialog, "Log In");
-    assert (save.sensitive);
+    assert_true (save.sensitive);
 
     // The port follows the encryption chosen
     var imap_port = (Gtk.SpinButton) field (dialog, "Port:");
     var smtp_port = (Gtk.SpinButton) field (dialog, "Port:", 1);
     var imap_encryption = (Gtk.ComboBoxText) field (dialog, "Encryption:");
     var smtp_encryption = (Gtk.ComboBoxText) field (dialog, "Encryption:", 1);
-    assert (imap_port.value == 993 && smtp_port.value == 587);
+    assert_cmpfloat (imap_port.value, CompareOperator.EQ, 993);
+    assert_cmpfloat (smtp_port.value, CompareOperator.EQ, 587);
     imap_encryption.active = 2;
-    assert (imap_port.value == 143);
+    assert_cmpfloat (imap_port.value, CompareOperator.EQ, 143);
     imap_encryption.active = 1;
-    assert (imap_port.value == 993);
+    assert_cmpfloat (imap_port.value, CompareOperator.EQ, 993);
     imap_encryption.active = 0;
-    assert (imap_port.value == 143);
+    assert_cmpfloat (imap_port.value, CompareOperator.EQ, 143);
     smtp_encryption.active = 1;
-    assert (smtp_port.value == 465);
+    assert_cmpfloat (smtp_port.value, CompareOperator.EQ, 465);
     smtp_encryption.active = 0;
-    assert (smtp_port.value == 25);
+    assert_cmpfloat (smtp_port.value, CompareOperator.EQ, 25);
     smtp_encryption.active = 2;
-    assert (smtp_port.value == 587);
+    assert_cmpfloat (smtp_port.value, CompareOperator.EQ, 587);
 
     // Separate SMTP credentials appear only when asked for
     var checks = find_all (dialog, typeof (Gtk.CheckButton));
     var none = (Gtk.CheckButton) checks[0];
     var same = (Gtk.CheckButton) checks[1];
     var revealer = (Gtk.Revealer) field (dialog, "Username:", 1).get_ancestor (typeof (Gtk.Revealer));
-    assert (same.active && !revealer.reveal_child);
+    assert_true (same.active);
+    assert_false (revealer.reveal_child);
     type_into (dialog, "Username:", "other");
-    assert (text_of (dialog, "Username:", 1) == "other");
+    assert_cmpstr (text_of (dialog, "Username:", 1), CompareOperator.EQ, "other");
     same.active = false;
-    assert (revealer.reveal_child);
+    assert_true (revealer.reveal_child);
     type_into (dialog, "Username:", "again");
-    assert (text_of (dialog, "Username:", 1) == "other");
+    assert_cmpstr (text_of (dialog, "Username:", 1), CompareOperator.EQ, "other");
     none.active = true;
-    assert (!revealer.reveal_child && !same.sensitive);
+    assert_false (revealer.reveal_child);
+    assert_false (same.sensitive);
     none.active = false;
-    assert (revealer.reveal_child && same.sensitive);
+    assert_true (revealer.reveal_child);
+    assert_true (same.sensitive);
 
     // Too short to be a server
     type_into (dialog, "Server URL:", "a");
-    assert (!save.sensitive);
+    assert_false (save.sensitive);
     dialog.destroy ();
 }
 
@@ -131,14 +135,14 @@ void test_finalize_page () {
     dialog.push_page (page);
 
     page.show_error ("The server said no");
-    assert (find_label (dialog, "Could not save the account") != null);
-    assert (find_label (dialog, "The server said no") != null);
-    assert (button (dialog, "Back").visible);
+    assert_nonnull (find_label (dialog, "Could not save the account"));
+    assert_nonnull (find_label (dialog, "The server said no"));
+    assert_true (button (dialog, "Back").visible);
 
     page.show_success ();
-    assert (find_label (dialog, "Ready to go") != null);
-    assert (!button (dialog, "Back").visible);
-    assert (dialog.default_widget == button (dialog, "Close"));
+    assert_nonnull (find_label (dialog, "Ready to go"));
+    assert_false (button (dialog, "Back").visible);
+    assert_true (dialog.default_widget == button (dialog, "Close"));
 
     var closed = false;
     dialog.close_request.connect (() => {
@@ -146,7 +150,8 @@ void test_finalize_page () {
         return false;
     });
     button (dialog, "Close").clicked ();
-    assert (closed && cancellable.is_cancelled ());
+    assert_true (closed);
+    assert_true (cancellable.is_cancelled ());
 }
 
 /* Both dialogs refuse to edit a source that is not their kind of account */
@@ -163,7 +168,7 @@ void test_wrong_source () {
         try {
             caldav.load_configuration.end (res);
         } catch (Error e) {
-            assert ("CalDAV" in e.message);
+            assert_true ("CalDAV" in e.message);
             refused++;
         }
     });
@@ -172,7 +177,7 @@ void test_wrong_source () {
         try {
             imap.load_configuration.end (res);
         } catch (Error e) {
-            assert ("mail account" in e.message);
+            assert_true ("mail account" in e.message);
             refused++;
         }
     });
@@ -188,9 +193,9 @@ void test_goa () {
     } catch (Error e) {
         error (e.message);
     }
-    assert (!OnlineAccounts.GoaAccounts.is_goa_source (source));
+    assert_false (OnlineAccounts.GoaAccounts.is_goa_source (source));
     source.get_extension (E.SOURCE_EXTENSION_GOA);
-    assert (OnlineAccounts.GoaAccounts.is_goa_source (source));
+    assert_true (OnlineAccounts.GoaAccounts.is_goa_source (source));
 
     var refused = false;
     var parent = new Gtk.Window ();
@@ -198,7 +203,7 @@ void test_goa () {
         try {
             OnlineAccounts.GoaAccounts.get_default ().add_account.end (res);
         } catch (Error e) {
-            assert (e is IOError.NOT_SUPPORTED);
+            assert_true (e is IOError.NOT_SUPPORTED);
             refused = true;
         }
     });

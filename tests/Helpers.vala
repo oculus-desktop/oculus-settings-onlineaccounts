@@ -1,11 +1,14 @@
 /* Finding and waiting for widgets, for both test programs */
 
+[CCode (cname = "g_assert_cmpint", cheader_filename = "glib.h")]
+extern void assert_cmpint64 (int64 n1, CompareOperator cmp, int64 n2);
+
 delegate bool Condition ();
 
 void wait_for (owned Condition done) {
     var until = get_monotonic_time () + 10 * TimeSpan.SECOND;
     while (!done ()) {
-        assert (get_monotonic_time () < until);
+        assert_cmpint64 (get_monotonic_time (), CompareOperator.LT, until);
         if (!MainContext.default ().iteration (false)) {
             Thread.usleep (1000);
         }
@@ -48,7 +51,7 @@ Gtk.Widget field (Gtk.Widget root, string label, int nth = 0) {
         }
     }
     var found = find_label (root, label, nth);
-    assert (found != null);
+    assert_nonnull (found);
     return found.mnemonic_widget;
 }
 

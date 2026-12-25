@@ -117,92 +117,93 @@ private Gtk.Window wait_for_window (Type type) {
 }
 
 private void test_plug () {
-    assert (plug.code_name == "com.oculusdesktop.settings.onlineaccounts");
-    assert (plug.supported_settings.has_key ("accounts/online"));
-    assert (plug.get_widget () == plug.get_widget ());
+    assert_cmpstr (plug.code_name, CompareOperator.EQ, "com.oculusdesktop.settings.onlineaccounts");
+    assert_true (plug.supported_settings.has_key ("accounts/online"));
+    assert_true (plug.get_widget () == plug.get_widget ());
 
     Gee.TreeMap<string, string>? results = null;
     plug.search.begin ("", (obj, res) => results = plug.search.end (res));
     wait_for (() => results != null);
-    assert (results.size == 4);
-    assert (results.has_key ("Online Accounts → IMAP"));
+    assert_cmpint (results.size, CompareOperator.EQ, 4);
+    assert_true (results.has_key ("Online Accounts → IMAP"));
 }
 
 private void test_rows () {
     wait_for (() => row ("Work calendar") != null && row ("Kim's mail") != null && row ("kim@example.test") != null);
     // Local folders are not accounts
-    assert (row ("On This Computer") == null);
+    assert_null (row ("On This Computer"));
     // Neither are the parts of a mail account
-    assert (row ("Kim identity") == null && row ("Kim transport") == null);
+    assert_null (row ("Kim identity"));
+    assert_null (row ("Kim transport"));
 
-    assert (row_icon ("Work calendar") == "onlineaccounts-webdav");
-    assert (row_icon ("Kim's mail") == "onlineaccounts-mail");
+    assert_cmpstr (row_icon ("Work calendar"), CompareOperator.EQ, "onlineaccounts-webdav");
+    assert_cmpstr (row_icon ("Kim's mail"), CompareOperator.EQ, "onlineaccounts-mail");
     wait_for (() => row_icon ("kim@example.test") == "onlineaccounts-google");
-    assert (row_button ("Work calendar", "Edit this account") != null);
+    assert_nonnull (row_button ("Work calendar", "Edit this account"));
     // Other kinds of collection can only be removed
-    assert (row_button ("Other service", "Edit this account") == null);
-    assert (row_button ("Other service", "Remove this account") != null);
+    assert_null (row_button ("Other service", "Edit this account"));
+    assert_nonnull (row_button ("Other service", "Remove this account"));
 }
 
 private void test_add_menu () {
     var items = find_all (window, typeof (OnlineAccounts.AccountMenuItem));
-    assert (items.length == 4);
+    assert_cmpint (items.length, CompareOperator.EQ, 4);
     var names = "";
     for (var i = 0; i < items.length; i++) {
         names += ((OnlineAccounts.AccountMenuItem) items[i]).primary_label + " ";
     }
-    assert (names == "Google Microsoft CalDAV IMAP ");
+    assert_cmpstr (names, CompareOperator.EQ, "Google Microsoft CalDAV IMAP ");
 
     ((Gtk.Button) items[2]).clicked ();
     var caldav = wait_for_window (typeof (OnlineAccounts.CaldavDialog));
-    assert (caldav.transient_for == window);
+    assert_true (caldav.transient_for == window);
     caldav.destroy ();
 
     ((Gtk.Button) items[3]).clicked ();
     var imap = wait_for_window (typeof (OnlineAccounts.ImapDialog));
-    assert (imap.transient_for == window);
+    assert_true (imap.transient_for == window);
     imap.destroy ();
 }
 
 private void test_edit_mail () {
     row_button ("Kim's mail", "Edit this account").clicked ();
     var dialog = wait_for_window (typeof (OnlineAccounts.ImapDialog));
-    assert (text_of (dialog, "Real Name") == "Kim Example");
-    assert (text_of (dialog, "Email") == "kim@example.test");
-    assert (text_of (dialog, "Account Display Name") == "Kim's mail");
+    assert_cmpstr (text_of (dialog, "Real Name"), CompareOperator.EQ, "Kim Example");
+    assert_cmpstr (text_of (dialog, "Email"), CompareOperator.EQ, "kim@example.test");
+    assert_cmpstr (text_of (dialog, "Account Display Name"), CompareOperator.EQ, "Kim's mail");
     // No password is stored, so it is asked for before going on
-    assert (text_of (dialog, "Password") == "");
-    assert (!button (dialog, "Next").sensitive);
+    assert_cmpstr (text_of (dialog, "Password"), CompareOperator.EQ, "");
+    assert_false (button (dialog, "Next").sensitive);
     type_into (dialog, "Password", "test-only");
     button (dialog, "Next").clicked ();
     wait_for (() => find_label (dialog, "Server URL:") != null);
 
-    assert (text_of (dialog, "Server URL:") == "imap.invalid");
-    assert (text_of (dialog, "Server URL:", 1) == "smtp.invalid");
-    assert (text_of (dialog, "Username:") == "kim-in");
-    assert (((Gtk.SpinButton) field (dialog, "Port:")).value == 1993);
-    assert (((Gtk.SpinButton) field (dialog, "Port:", 1)).value == 1587);
+    assert_cmpstr (text_of (dialog, "Server URL:"), CompareOperator.EQ, "imap.invalid");
+    assert_cmpstr (text_of (dialog, "Server URL:", 1), CompareOperator.EQ, "smtp.invalid");
+    assert_cmpstr (text_of (dialog, "Username:"), CompareOperator.EQ, "kim-in");
+    assert_cmpfloat (((Gtk.SpinButton) field (dialog, "Port:")).value, CompareOperator.EQ, 1993);
+    assert_cmpfloat (((Gtk.SpinButton) field (dialog, "Port:", 1)).value, CompareOperator.EQ, 1587);
     // Nor for sending, which is what "no authentication required" leaves behind
     var checks = find_all (dialog, typeof (Gtk.CheckButton));
-    assert (((Gtk.CheckButton) checks[0]).active);
+    assert_true (((Gtk.CheckButton) checks[0]).active);
     dialog.destroy ();
 }
 
 private void test_edit_caldav () {
     row_button ("Work calendar", "Edit this account").clicked ();
     var dialog = wait_for_window (typeof (OnlineAccounts.CaldavDialog));
-    assert (text_of (dialog, "Server URL") == "https://127.0.0.1:1/calendars/");
-    assert (text_of (dialog, "User Name") == "kim");
+    assert_cmpstr (text_of (dialog, "Server URL"), CompareOperator.EQ, "https://127.0.0.1:1/calendars/");
+    assert_cmpstr (text_of (dialog, "User Name"), CompareOperator.EQ, "kim");
     dialog.destroy ();
 }
 
 private void test_remove () {
     row_button ("Work calendar", "Remove this account").clicked ();
     var dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
-    assert (dialog.primary_text == "Remove “Work calendar” from this device");
+    assert_cmpstr (dialog.primary_text, CompareOperator.EQ, "Remove “Work calendar” from this device");
     dialog.response (Gtk.ResponseType.CANCEL);
     wait_for (() => !dialog.visible);
-    assert (row ("Work calendar") != null);
+    assert_nonnull (row ("Work calendar"));
 
     row_button ("Work calendar", "Remove this account").clicked ();
     dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
@@ -210,7 +211,7 @@ private void test_remove () {
     wait_for (() => row ("Work calendar") == null);
     var file = Path.build_filename (Environment.get_variable ("XDG_CONFIG_HOME"), "evolution", "sources", "caldav.source");
     wait_for (() => !FileUtils.test (file, EXISTS));
-    assert (row ("Kim's mail") != null);
+    assert_nonnull (row ("Kim's mail"));
 
     // Online Accounts owns its accounts, so it is the one asked to remove them; a refusal is shown
     row_button ("kim@example.test", "Remove this account").clicked ();
@@ -226,10 +227,10 @@ private void test_remove () {
         }
         return failed != null;
     });
-    assert ("kim@example.test" in failed.secondary_text);
+    assert_true ("kim@example.test" in failed.secondary_text);
     failed.response (Gtk.ResponseType.CLOSE);
     wait_for (() => !failed.visible);
-    assert (row ("kim@example.test") != null);
+    assert_nonnull (row ("kim@example.test"));
 
     account.refuse = false;
     row_button ("kim@example.test", "Remove this account").clicked ();
@@ -240,7 +241,7 @@ private void test_remove () {
 
 public int main (string[] args) {
     // Only under private-session.sh, so that the person's own accounts are never listed or removed
-    assert (Environment.get_variable ("HOME") == Environment.get_variable ("TEST_HOME"));
+    assert_true (Environment.get_variable ("HOME") == Environment.get_variable ("TEST_HOME"));
     Test.init (ref args);
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
     if (!Gtk.init_check ()) {
