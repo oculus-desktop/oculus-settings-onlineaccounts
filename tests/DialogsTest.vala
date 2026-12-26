@@ -1,8 +1,25 @@
 /* The account dialogs filled in and driven, up to where they would talk to a server */
 
+/* The dialog the fixture opens for a case */
+Gtk.Window shown;
+
+void set_up_caldav (void* fixture) {
+    shown = new OnlineAccounts.CaldavDialog ();
+    shown.present ();
+}
+
+void set_up_imap (void* fixture) {
+    shown = new OnlineAccounts.ImapDialog ();
+    shown.present ();
+}
+
+void tear_down (void* fixture) {
+    shown.destroy ();
+    shown = null;
+}
+
 void test_caldav_form () {
-    var dialog = new OnlineAccounts.CaldavDialog ();
-    dialog.present ();
+    var dialog = (OnlineAccounts.CaldavDialog) shown;
     var login = button (dialog, "Log In");
     var warning = find_label (dialog, "Invalid URL");
     var revealer = (Gtk.Revealer) warning.get_parent ();
@@ -24,13 +41,11 @@ void test_caldav_form () {
     assert_false (login.sensitive);
     type_into (dialog, "Server URL", "");
     assert_false (revealer.reveal_child);
-    dialog.destroy ();
 }
 
 /* Nothing listens on the port, so discovery fails and the dialog says so, without saving anything */
 void test_caldav_unreachable () {
-    var dialog = new OnlineAccounts.CaldavDialog ();
-    dialog.present ();
+    var dialog = (OnlineAccounts.CaldavDialog) shown;
     type_into (dialog, "Server URL", "http://127.0.0.1:1/dav");
     type_into (dialog, "User Name", "kim");
     button (dialog, "Log In").clicked ();
@@ -39,12 +54,10 @@ void test_caldav_unreachable () {
     wait_for (() => find_label (dialog, "Could not fetch calendars") != null);
     assert_false (button (dialog, "Save").sensitive);
     button (dialog, "Back").clicked ();
-    dialog.destroy ();
 }
 
 void test_imap_login_page () {
-    var dialog = new OnlineAccounts.ImapDialog ();
-    dialog.present ();
+    var dialog = (OnlineAccounts.ImapDialog) shown;
     var next = button (dialog, "Next");
     assert_false (next.sensitive);
 
@@ -62,12 +75,10 @@ void test_imap_login_page () {
     type_into (dialog, "Password", "secret");
     type_into (dialog, "Real Name", "");
     assert_false (next.sensitive);
-    dialog.destroy ();
 }
 
 void test_imap_server_page () {
-    var dialog = new OnlineAccounts.ImapDialog ();
-    dialog.present ();
+    var dialog = (OnlineAccounts.ImapDialog) shown;
     type_into (dialog, "Real Name", "Kim Example");
     type_into (dialog, "Email", "kim@example.test");
     type_into (dialog, "Password", "secret");
@@ -124,7 +135,6 @@ void test_imap_server_page () {
     // Too short to be a server
     type_into (dialog, "Server URL:", "a");
     assert_false (save.sensitive);
-    dialog.destroy ();
 }
 
 void test_finalize_page () {
@@ -243,10 +253,14 @@ public int main (string[] args) {
     }
     Adw.init ();
     Granite.init ();
-    Test.add_func ("/caldav/form", test_caldav_form);
-    Test.add_func ("/caldav/unreachable", test_caldav_unreachable);
-    Test.add_func ("/imap/login-page", test_imap_login_page);
-    Test.add_func ("/imap/server-page", test_imap_server_page);
+    var caldav = new TestSuite ("caldav");
+    caldav.add (new TestCase ("form", set_up_caldav, (fixture) => test_caldav_form (), tear_down));
+    caldav.add (new TestCase ("unreachable", set_up_caldav, (fixture) => test_caldav_unreachable (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) caldav);
+    var imap = new TestSuite ("imap");
+    imap.add (new TestCase ("login-page", set_up_imap, (fixture) => test_imap_login_page (), tear_down));
+    imap.add (new TestCase ("server-page", set_up_imap, (fixture) => test_imap_server_page (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) imap);
     Test.add_func ("/finalize/page", test_finalize_page);
     Test.add_func ("/sources/wrong-kind", test_wrong_source);
     Test.add_func ("/goa/sources", test_goa);

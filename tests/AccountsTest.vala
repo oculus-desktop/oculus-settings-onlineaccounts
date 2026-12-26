@@ -363,49 +363,10 @@ private void test_remove () {
     wait_for (() => account.removed == 1);
 }
 
-public int main (string[] args) {
-    // A home, a runtime folder and a session bus of the test's own, so that the person's own accounts are never listed
-    // or removed. The services the bus starts (evolution-data-server) inherit all of it.
-    string home;
-    try {
-        home = DirUtils.make_tmp ("accounts-XXXXXX");
-    } catch (FileError e) {
-        error (e.message);
-    }
-    Environment.set_variable ("HOME", home, true);
-    Environment.set_variable ("XDG_CONFIG_HOME", home + "/config", true);
-    Environment.set_variable ("XDG_DATA_HOME", home + "/data", true);
-    Environment.set_variable ("XDG_CACHE_HOME", home + "/cache", true);
-    Environment.set_variable ("XDG_RUNTIME_DIR", home + "/run", true);
-    DirUtils.create (home + "/run", 0700);
-    Environment.set_variable ("GSETTINGS_BACKEND", "memory", true);
-    Environment.set_variable ("GDK_DEBUG", "no-portals", true);
-    Environment.set_variable ("ADW_DISABLE_PORTAL", "1", true);
-    Environment.set_variable ("GIO_USE_VFS", "local", true);
-    // No system services either
-    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + home + "/no-system-bus", true);
-
-    Test.init (ref args);
-    var x11 = Environment.get_variable ("DISPLAY");
-    var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
-    var test_bus = new TestDBus (TestDBusFlags.NONE);
-    test_bus.add_service_dir ("/usr/share/dbus-1/services");
-    test_bus.up (); // which forgets the display
-    if (x11 != null) {
-        Environment.set_variable ("DISPLAY", x11, true);
-    }
-    if (wayland != null) {
-        Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
-    }
-    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
-    if (!Gtk.init_check ()) {
-        DirUtils.remove (home + "/run");
-        DirUtils.remove (home);
-        return 77;
-    }
-    Adw.init ();
-    Granite.init ();
-
+/* The accounts, written once before the registry starts: files put in place under a running registry are not read
+ * the way it reads them at login (the Online Accounts source gets a second row, and the mail transport one of its
+ * own), so the cases share them, and the one that removes accounts runs last */
+private void write_sources () {
     write_source ("caldav", "Work calendar", """[Collection]
 BackendName=webdav
 Identity=kim
@@ -453,6 +414,81 @@ User=kim-out
 """);
     write_source ("google", "Google account", "[GNOME Online Accounts]\nAccountId=account_1\n\n[Collection]\nBackendName=google\nCalendarEnabled=false\nContactsEnabled=false\nMailEnabled=false\n");
     write_source ("other", "Other service", "[Collection]\nBackendName=none\nCalendarEnabled=false\nContactsEnabled=false\nMailEnabled=false\n");
+}
+
+/* Each case gets the page anew, the stand-in account as at first and its own mail servers */
+private void set_up (void* fixture) {
+    account.refuse = true;
+    account.removed = 0;
+
+    plug = new OnlineAccounts.Plug ();
+    window = new Gtk.Window () { child = plug.get_widget () };
+    window.present ();
+}
+
+private void tear_down (void* fixture) {
+    var toplevels = Gtk.Window.list_toplevels ();
+    foreach (unowned var toplevel in toplevels) {
+        ((Gtk.Window) toplevel).destroy ();
+    }
+    window = null;
+    plug = null;
+
+    // A save that was started goes on after its dialog is gone, talking to the servers: let it end before they do
+    if (mail_servers.length > 0) {
+        var until = get_monotonic_time () + 3 * TimeSpan.SECOND;
+        wait_for (() => get_monotonic_time () > until);
+    }
+
+    foreach (unowned var service in mail_servers.data) {
+        service.stop ();
+        service.close ();
+    }
+    mail_servers.remove_range (0, mail_servers.length);
+}
+
+public int main (string[] args) {
+    // A home, a runtime folder and a session bus of the test's own, so that the person's own accounts are never listed
+    // or removed. The services the bus starts (evolution-data-server) inherit all of it.
+    string home;
+    try {
+        home = DirUtils.make_tmp ("accounts-XXXXXX");
+    } catch (FileError e) {
+        error (e.message);
+    }
+    Environment.set_variable ("HOME", home, true);
+    Environment.set_variable ("XDG_CONFIG_HOME", home + "/config", true);
+    Environment.set_variable ("XDG_DATA_HOME", home + "/data", true);
+    Environment.set_variable ("XDG_CACHE_HOME", home + "/cache", true);
+    Environment.set_variable ("XDG_RUNTIME_DIR", home + "/run", true);
+    DirUtils.create (home + "/run", 0700);
+    Environment.set_variable ("GSETTINGS_BACKEND", "memory", true);
+    Environment.set_variable ("GDK_DEBUG", "no-portals", true);
+    Environment.set_variable ("ADW_DISABLE_PORTAL", "1", true);
+    Environment.set_variable ("GIO_USE_VFS", "local", true);
+    // No system services either
+    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + home + "/no-system-bus", true);
+
+    Test.init (ref args);
+    var x11 = Environment.get_variable ("DISPLAY");
+    var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
+    var test_bus = new TestDBus (TestDBusFlags.NONE);
+    test_bus.add_service_dir ("/usr/share/dbus-1/services");
+    test_bus.up (); // which forgets the display
+    if (x11 != null) {
+        Environment.set_variable ("DISPLAY", x11, true);
+    }
+    if (wayland != null) {
+        Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
+    }
+    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
+    if (!Gtk.init_check ()) {
+        DirUtils.remove (home + "/run");
+        DirUtils.remove (home);
+        return 77;
+    }
+    Adw.init ();
+    Granite.init ();
 
     account = new FakeAccount ();
     try {
@@ -490,17 +526,18 @@ User=kim-out
         Thread.usleep (1000);
     }
 
-    plug = new OnlineAccounts.Plug ();
-    window = new Gtk.Window () { child = plug.get_widget () };
-    window.present ();
-
-    Test.add_func ("/plug", test_plug);
-    Test.add_func ("/accounts/rows", test_rows);
-    Test.add_func ("/accounts/add-menu", test_add_menu);
-    Test.add_func ("/accounts/edit-mail", test_edit_mail);
-    Test.add_func ("/accounts/save-mail", test_save_mail);
-    Test.add_func ("/accounts/edit-caldav", test_edit_caldav);
-    Test.add_func ("/accounts/remove", test_remove);
+    write_sources ();
+    var plug_suite = new TestSuite ("plug");
+    plug_suite.add (new TestCase ("properties", set_up, (fixture) => test_plug (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) plug_suite);
+    var suite = new TestSuite ("accounts");
+    suite.add (new TestCase ("rows", set_up, (fixture) => test_rows (), tear_down));
+    suite.add (new TestCase ("add-menu", set_up, (fixture) => test_add_menu (), tear_down));
+    suite.add (new TestCase ("edit-mail", set_up, (fixture) => test_edit_mail (), tear_down));
+    suite.add (new TestCase ("save-mail", set_up, (fixture) => test_save_mail (), tear_down));
+    suite.add (new TestCase ("edit-caldav", set_up, (fixture) => test_edit_caldav (), tear_down));
+    suite.add (new TestCase ("remove", set_up, (fixture) => test_remove (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
     var result = Test.run ();
 
     loop.quit ();
