@@ -1,21 +1,33 @@
 /* The list of accounts and what its buttons do. The accounts are source files in a temporary home, read by a
  * real evolution-data-server registry on a private bus; GNOME Online Accounts is a fake on that bus. */
 
+private HashTable<string, HashTable<string, Variant>> goa_account (string id, string type, string identity) {
+    var properties = new HashTable<string, Variant> (str_hash, str_equal);
+    properties.insert ("Id", new Variant.string (id));
+    properties.insert ("ProviderType", new Variant.string (type));
+    properties.insert ("ProviderName", new Variant.string (type == "google" ? "Google" : "Oculus Desktop"));
+    properties.insert ("Identity", new Variant.string (identity));
+    properties.insert ("PresentationIdentity", new Variant.string (identity));
+
+    var interfaces = new HashTable<string, HashTable<string, Variant>> (str_hash, str_equal);
+    interfaces.insert ("org.gnome.OnlineAccounts.Account", properties);
+    return interfaces;
+}
+
 [DBus (name = "org.freedesktop.DBus.ObjectManager")]
 public class FakeObjectManager : Object {
+    public signal void interfaces_removed (ObjectPath path, string[] interfaces);
+
     public HashTable<ObjectPath, HashTable<string, HashTable<string, Variant>>> get_managed_objects () throws Error {
-        var properties = new HashTable<string, Variant> (str_hash, str_equal);
-        properties.insert ("Id", new Variant.string ("account_1"));
-        properties.insert ("ProviderType", new Variant.string ("google"));
-        properties.insert ("ProviderName", new Variant.string ("Google"));
-        properties.insert ("Identity", new Variant.string ("kim@example.test"));
-        properties.insert ("PresentationIdentity", new Variant.string ("kim@example.test"));
-
-        var interfaces = new HashTable<string, HashTable<string, Variant>> (str_hash, str_equal);
-        interfaces.insert ("org.gnome.OnlineAccounts.Account", properties);
-
         var objects = new HashTable<ObjectPath, HashTable<string, HashTable<string, Variant>>> (str_hash, str_equal);
-        objects.insert (new ObjectPath ("/org/gnome/OnlineAccounts/Accounts/account_1"), interfaces);
+        objects.insert (
+            new ObjectPath ("/org/gnome/OnlineAccounts/Accounts/account_1"),
+            goa_account ("account_1", "google", "kim@example.test")
+        );
+        objects.insert (
+            new ObjectPath ("/org/gnome/OnlineAccounts/Accounts/account_2"),
+            goa_account ("account_2", "oculus", "kim@oculus.test")
+        );
         return objects;
     }
 }
@@ -75,6 +87,8 @@ public class FakeCollection : Object {
 }
 
 private FakeAccount account;
+private FakeAccount oculus_account;
+private FakeObjectManager object_manager;
 private Gtk.Window window;
 private MainContext server_context;
 private GenericArray<SocketService> mail_servers;
@@ -164,19 +178,19 @@ private void test_rows () {
 
 private void test_add_menu () {
     var items = find_all (window, typeof (OnlineAccounts.AccountMenuItem));
-    assert_cmpint (items.length, CompareOperator.EQ, 4);
+    assert_cmpint (items.length, CompareOperator.EQ, 5);
     var names = "";
     for (var i = 0; i < items.length; i++) {
         names += ((OnlineAccounts.AccountMenuItem) items[i]).primary_label + " ";
     }
-    assert_cmpstr (names, CompareOperator.EQ, "Google Microsoft CalDAV IMAP ");
+    assert_cmpstr (names, CompareOperator.EQ, "Oculus Desktop Google Microsoft CalDAV IMAP ");
 
-    ((Gtk.Button) items[2]).clicked ();
+    ((Gtk.Button) items[3]).clicked ();
     var caldav = wait_for_window (typeof (OnlineAccounts.CaldavDialog));
     assert_true (caldav.transient_for == window);
     caldav.destroy ();
 
-    ((Gtk.Button) items[3]).clicked ();
+    ((Gtk.Button) items[4]).clicked ();
     var imap = wait_for_window (typeof (OnlineAccounts.ImapDialog));
     assert_true (imap.transient_for == window);
     imap.destroy ();
@@ -321,6 +335,39 @@ private void test_edit_caldav () {
     dialog.destroy ();
 }
 
+/* An Oculus Desktop account has no source, so it is listed from Online Accounts itself */
+private void test_oculus () {
+    wait_for (() => row ("kim@oculus.test") != null);
+    assert_cmpstr (row_icon ("kim@oculus.test"), CompareOperator.EQ, "onlineaccounts-oculus");
+
+    // Without our Online Accounts there is no such provider, and editing says so
+    row_button ("kim@oculus.test", "Edit this account").clicked ();
+    var shown = false;
+    var until = get_monotonic_time () + 3 * TimeSpan.SECOND;
+    wait_for (() => {
+        foreach (unowned var toplevel in Gtk.Window.list_toplevels ()) {
+            var message = toplevel as Granite.MessageDialog;
+            if (message != null && message.visible && message.primary_text == "Edit account failed") {
+                message.response (Gtk.ResponseType.CLOSE);
+                shown = true;
+            }
+        }
+        return shown || get_monotonic_time () > until;
+    });
+
+    row_button ("kim@oculus.test", "Remove this account").clicked ();
+    var dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
+    assert_cmpstr (dialog.primary_text, CompareOperator.EQ, "Remove “kim@oculus.test” from this device");
+    dialog.response (Gtk.ResponseType.ACCEPT);
+    wait_for (() => oculus_account.removed == 1);
+
+    object_manager.interfaces_removed (
+        new ObjectPath ("/org/gnome/OnlineAccounts/Accounts/account_2"),
+        { "org.gnome.OnlineAccounts.Account" }
+    );
+    wait_for (() => row ("kim@oculus.test") == null);
+}
+
 private void test_remove () {
     row_button ("Work calendar", "Remove this account").clicked ();
     var dialog = (Granite.MessageDialog) wait_for_window (typeof (Granite.MessageDialog));
@@ -420,6 +467,7 @@ User=kim-out
 private void set_up (void* fixture) {
     account.refuse = true;
     account.removed = 0;
+    oculus_account.removed = 0;
 
     plug = new OnlineAccounts.Plug ();
     window = new Gtk.Window () { child = plug.get_widget () };
@@ -491,10 +539,13 @@ public int main (string[] args) {
     Granite.init ();
 
     account = new FakeAccount ();
+    oculus_account = new FakeAccount () { refuse = false };
+    object_manager = new FakeObjectManager ();
     try {
         var bus = Bus.get_sync (BusType.SESSION);
         bus.exit_on_close = false;
-        bus.register_object ("/org/gnome/OnlineAccounts", new FakeObjectManager ());
+        bus.register_object ("/org/gnome/OnlineAccounts", object_manager);
+        bus.register_object ("/org/gnome/OnlineAccounts/Accounts/account_2", oculus_account);
         bus.register_object ("/org/gnome/OnlineAccounts/Accounts/account_1", account);
         bus.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
             new Variant ("(su)", "org.gnome.OnlineAccounts", 0), null, DBusCallFlags.NONE, -1);
@@ -536,6 +587,7 @@ public int main (string[] args) {
     suite.add (new TestCase ("edit-mail", set_up, (fixture) => test_edit_mail (), tear_down));
     suite.add (new TestCase ("save-mail", set_up, (fixture) => test_save_mail (), tear_down));
     suite.add (new TestCase ("edit-caldav", set_up, (fixture) => test_edit_caldav (), tear_down));
+    suite.add (new TestCase ("oculus", set_up, (fixture) => test_oculus (), tear_down));
     suite.add (new TestCase ("remove", set_up, (fixture) => test_remove (), tear_down));
     TestSuite.get_root ().add_suite ((owned) suite);
     var result = Test.run ();

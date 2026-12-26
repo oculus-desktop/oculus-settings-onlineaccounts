@@ -15,12 +15,7 @@ plug_files = files(
 
 switchboard_plugsdir = switchboard_dep.get_pkgconfig_variable('plugsdir', define_variable: ['libdir', libdir])
 
-shared_module(
-    meson.project_name(),
-    gresource,
-    plug_files,
-    config_file,
-    dependencies: [
+plug_deps = [
         camel_dep,
         glib_dep,
         gobject_dep,
@@ -33,7 +28,14 @@ shared_module(
         goa_vapi,
         switchboard_dep,
         ecal_vapi
-    ],
+    ]
+
+shared_module(
+    meson.project_name(),
+    gresource,
+    plug_files,
+    config_file,
+    dependencies: plug_deps,
     install: true,
     install_dir : join_paths(switchboard_plugsdir, 'network')
 )

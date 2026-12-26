@@ -49,6 +49,12 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
             child = listbox
         };
 
+        var oculus_menuitem = new AccountMenuItem (
+            "onlineaccounts-oculus",
+            _("Oculus Desktop"),
+            _("Sign in to apps with your account")
+        );
+
         var caldav_menuitem = new AccountMenuItem (
             "x-office-calendar",
             _("CalDAV"),
@@ -77,6 +83,7 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
             margin_top = 3,
             margin_bottom = 3
         };
+        add_acount_box.append (oculus_menuitem);
         add_acount_box.append (google_menuitem);
         add_acount_box.append (microsoft_menuitem);
         add_acount_box.append (caldav_menuitem);
@@ -112,6 +119,11 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
         };
 
         child = frame;
+
+        oculus_menuitem.clicked.connect (() => {
+            add_account_popover.popdown ();
+            add_goa_account.begin (GoaAccounts.OCULUS);
+        });
 
         google_menuitem.clicked.connect (() => {
             add_account_popover.popdown ();
@@ -163,7 +175,99 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
         error_dialog.present ();
     }
 
+    private Gtk.Widget create_oculus_row (Goa.Object object) {
+        var account = object.account;
+        var name = account.presentation_identity;
+
+        var image = new Gtk.Image.from_icon_name ("onlineaccounts-oculus") {
+            use_fallback = true
+        };
+        image.add_css_class (Granite.STYLE_CLASS_LARGE_ICONS);
+
+        var label = new Gtk.Label (name) {
+            halign = Gtk.Align.START,
+            hexpand = true
+        };
+        label.add_css_class (Granite.STYLE_CLASS_H3_LABEL);
+
+        var edit_button = new Gtk.Button.from_icon_name ("document-edit-symbolic") {
+            tooltip_text = _("Edit this account")
+        };
+        edit_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+
+        var remove_button = new Gtk.Button.from_icon_name ("edit-delete-symbolic") {
+            tooltip_text = _("Remove this account")
+        };
+        remove_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+
+        var grid = new Gtk.Grid () {
+            column_spacing = 6,
+            margin_top = 6,
+            margin_bottom = 6,
+            margin_start = 6,
+            margin_end = 6
+        };
+        grid.attach (image, 0, 0);
+        grid.attach (label, 1, 0);
+        grid.attach (edit_button, 2, 0);
+        grid.attach (remove_button, 3, 0);
+
+        edit_button.clicked.connect (() => {
+            GoaAccounts.get_default ().show_object.begin (object, (Gtk.Widget) get_root (), (obj, res) => {
+                try {
+                    GoaAccounts.get_default ().show_object.end (res);
+                } catch (Error e) {
+                    show_error (_("Edit account failed"), _("There was an unexpected error while reading the configuration of '%s'.").printf (name), "onlineaccounts-oculus", e.message);
+                }
+            });
+        });
+
+        remove_button.clicked.connect (() => {
+            confirm_removal (name, "onlineaccounts-oculus", () => {
+                account.call_remove.begin (null, (obj, res) => {
+                    try {
+                        account.call_remove.end (res);
+                    } catch (Error e) {
+                        show_error (_("Remove account failed"), _("There was an unexpected error while removing “%s”.").printf (name), "onlineaccounts-oculus", e.message);
+                    }
+                });
+            });
+        });
+
+        return grid;
+    }
+
+    private delegate void Remove ();
+
+    private void confirm_removal (string name, string icon_name, owned Remove remove) {
+        var message_dialog = new Granite.MessageDialog (
+            _("Remove “%s” from this device").printf (name),
+            _("This account will be removed and no longer appear in any apps on this device."),
+            new ThemedIcon.with_default_fallbacks (icon_name),
+            Gtk.ButtonsType.CANCEL
+        ) {
+            badge_icon = new ThemedIcon ("edit-delete"),
+            transient_for = (Gtk.Window) get_root ()
+        };
+
+        var accept_button = (Gtk.Button) message_dialog.add_button (_("Remove Account"), Gtk.ResponseType.ACCEPT);
+        accept_button.add_css_class (Granite.STYLE_CLASS_DESTRUCTIVE_ACTION);
+
+        message_dialog.response.connect ((res) => {
+            if (res == Gtk.ResponseType.ACCEPT) {
+                remove ();
+            }
+            message_dialog.destroy ();
+        });
+
+        message_dialog.present ();
+    }
+
     private Gtk.Widget create_account_row (GLib.Object object) {
+        if (object is Goa.Object) {
+            return create_oculus_row ((Goa.Object) object);
+        }
+
         var e_source = (E.Source) object;
 
         var icon_name = "com.oculusdesktop.settings.onlineaccounts";
@@ -242,37 +346,19 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
         }
 
         remove_button.clicked.connect (() => {
-            var message_dialog = new Granite.MessageDialog (
-                _("Remove “%s” from this device").printf (e_source.display_name),
-                _("This account will be removed and no longer appear in any apps on this device."),
-                new ThemedIcon.with_default_fallbacks (icon_name),
-                Gtk.ButtonsType.CANCEL
-            ) {
-                badge_icon = new ThemedIcon ("edit-delete"),
-                transient_for = (Gtk.Window) get_root ()
-            };
-
-            var accept_button = (Gtk.Button) message_dialog.add_button (_("Remove Account"), Gtk.ResponseType.ACCEPT);
-            accept_button.add_css_class (Granite.STYLE_CLASS_DESTRUCTIVE_ACTION);
-
-            message_dialog.response.connect ((res) => {
-                if (res == Gtk.ResponseType.ACCEPT) {
-                    if (is_goa) {
-                        GoaAccounts.get_default ().remove_account.begin (e_source, (obj, res) => {
-                            try {
-                                GoaAccounts.get_default ().remove_account.end (res);
-                            } catch (Error e) {
-                                show_error (_("Remove account failed"), _("There was an unexpected error while removing “%s”.").printf (e_source.display_name), icon_name, e.message);
-                            }
-                        });
-                    } else {
-                        e_source.remove.begin (null);
-                    }
+            confirm_removal (e_source.display_name, icon_name, () => {
+                if (is_goa) {
+                    GoaAccounts.get_default ().remove_account.begin (e_source, (obj, res) => {
+                        try {
+                            GoaAccounts.get_default ().remove_account.end (res);
+                        } catch (Error e) {
+                            show_error (_("Remove account failed"), _("There was an unexpected error while removing “%s”.").printf (e_source.display_name), icon_name, e.message);
+                        }
+                    });
+                } else {
+                    e_source.remove.begin (null);
                 }
-                message_dialog.destroy ();
             });
-
-            message_dialog.present ();
         });
 
         if (edit_button != null) {

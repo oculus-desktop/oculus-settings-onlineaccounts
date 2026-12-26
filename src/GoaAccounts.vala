@@ -6,6 +6,7 @@
 public class OnlineAccounts.GoaAccounts : Object {
     public const string GOOGLE = "google";
     public const string MICROSOFT = "ms_graph";
+    public const string OCULUS = "oculus";
 
     private static GoaAccounts? instance;
     private Goa.Client? client;
@@ -17,7 +18,7 @@ public class OnlineAccounts.GoaAccounts : Object {
         return instance;
     }
 
-    private async Goa.Client get_client () throws Error {
+    public async Goa.Client get_client () throws Error {
         if (client == null) {
             client = yield new Goa.Client (null);
         }
@@ -70,7 +71,19 @@ public class OnlineAccounts.GoaAccounts : Object {
             throw new IOError.NOT_FOUND ("No GNOME Online Accounts account for “%s”", e_source.display_name);
         }
 
+        yield show_object (object, parent);
+    }
+
+    /* The account's own dialog, for an account however it was listed */
+    public async void show_object (Goa.Object object, Gtk.Widget parent) throws Error {
         var provider = Goa.Provider.get_for_provider_type (object.account.provider_type);
+        if (provider == null) {
+            throw new IOError.NOT_SUPPORTED (
+                "GNOME Online Accounts has no “%s” provider",
+                object.account.provider_type
+            );
+        }
+
         var goa_client = yield get_client ();
         try {
             yield provider.show_account (goa_client, object, parent, null);

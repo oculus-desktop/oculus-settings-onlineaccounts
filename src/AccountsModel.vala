@@ -21,13 +21,59 @@
 public class OnlineAccounts.AccountsModel : Object {
     public ListStore accounts_liststore { get; private set; }
 
+    private Goa.Client goa_client;
     private E.SourceRegistryWatcher collection_extension_watcher;
     private E.SourceRegistryWatcher mail_account_extension_watcher;
 
     construct {
-        accounts_liststore = new ListStore (typeof (E.Source));
+        /* E.Source for what Evolution Data Server knows, Goa.Object for what it does not */
+        accounts_liststore = new ListStore (typeof (Object));
 
         init_registry.begin ();
+        init_goa.begin ();
+    }
+
+    /* An Oculus Desktop account has no mail or calendar, so there is no source for it: it comes straight from
+     * GNOME Online Accounts */
+    private async void init_goa () {
+        try {
+            goa_client = yield GoaAccounts.get_default ().get_client ();
+        } catch (Error e) {
+            critical (e.message);
+            return;
+        }
+
+        goa_client.account_added.connect (add_goa_object);
+        goa_client.account_removed.connect (remove_goa_object);
+        goa_client.account_changed.connect (change_goa_object);
+        foreach (var object in goa_client.get_accounts ()) {
+            add_goa_object (object);
+        }
+    }
+
+    private void add_goa_object (Goa.Object object) {
+        uint position;
+        if (object.account == null || object.account.provider_type != GoaAccounts.OCULUS
+            || accounts_liststore.find (object, out position)) {
+            return;
+        }
+
+        accounts_liststore.append (object);
+    }
+
+    private void remove_goa_object (Goa.Object object) {
+        uint position;
+        if (accounts_liststore.find (object, out position)) {
+            accounts_liststore.remove (position);
+        }
+    }
+
+    /* The row is made anew, with the account's new name */
+    private void change_goa_object (Goa.Object object) {
+        uint position;
+        if (accounts_liststore.find (object, out position)) {
+            accounts_liststore.items_changed (position, 1, 1);
+        }
     }
 
     private async void init_registry () {
