@@ -498,7 +498,7 @@ public class OnlineAccounts.ImapDialog : PagedDialog {
         if (source != null) {
             account_source = source;
 
-            if (!account_source.has_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT)) {
+            if (account_source.has_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT)) {
                 unowned var account_extension = (E.SourceMailAccount) account_source.get_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT);
 
                 if (account_extension.identity_uid != "") {

@@ -59,8 +59,25 @@ public class FakeSecrets : Object {
     }
 }
 
+/* Passwords of sources that are new are stored here, and forgotten */
+[DBus (name = "org.freedesktop.Secret.Collection")]
+public class FakeCollection : Object {
+    public void create_item (
+        HashTable<string, Variant> properties,
+        [DBus (signature = "(oayays)")] Variant secret,
+        bool replace,
+        out ObjectPath item,
+        out ObjectPath prompt
+    ) throws Error {
+        item = new ObjectPath ("/org/freedesktop/secrets/collection/test/1");
+        prompt = new ObjectPath ("/");
+    }
+}
+
 private FakeAccount account;
 private Gtk.Window window;
+private MainContext server_context;
+private GenericArray<SocketService> mail_servers;
 private OnlineAccounts.Plug plug;
 
 private void write_source (string uid, string name, string rest) {
@@ -189,6 +206,110 @@ private void test_edit_mail () {
     // Its own user name is kept, not replaced by the IMAP one
     assert_cmpstr (text_of (dialog, "Username:", 1), CompareOperator.EQ, "kim-out");
     assert_false (((Gtk.CheckButton) checks[1]).active);
+    dialog.destroy ();
+}
+
+/* Just enough of a mail server to accept whatever is saved: IMAP or SMTP, on this computer only */
+private bool serve_mail (SocketConnection connection, bool smtp) {
+    try {
+        var input = new DataInputStream (connection.input_stream);
+        input.newline_type = DataStreamNewlineType.CR_LF;
+        var output = connection.output_stream;
+        size_t written;
+        output.write_all ((smtp ? "220 test\r\n" : "* OK [CAPABILITY IMAP4rev1] test\r\n").data, out written);
+        string? line;
+        while ((line = input.read_line ()) != null) {
+            string reply;
+            if (smtp) {
+                reply = line.has_prefix ("QUIT") ? "221 bye\r\n" : "250 OK\r\n";
+            } else {
+                var words = line.split (" ");
+                reply = "%s OK done\r\n".printf (words[0]);
+                if (words.length > 1 && words[1] == "CAPABILITY") {
+                    reply = "* CAPABILITY IMAP4rev1\r\n" + reply;
+                } else if (words.length > 1 && (words[1] == "LIST" || words[1] == "LSUB")) {
+                    // Camel insists on an inbox
+                    reply = "* %s () \"/\" INBOX\r\n".printf (words[1]) + reply;
+                }
+            }
+            output.write_all (reply.data, out written);
+        }
+    } catch (Error e) {
+        debug (e.message);
+    }
+    return true;
+}
+
+private uint16 start_mail_server (bool smtp) {
+    var service = new ThreadedSocketService (8);
+    uint16 port = 0;
+    try {
+        port = service.add_any_inet_port (null);
+    } catch (Error e) {
+        error (e.message);
+    }
+    service.run.connect ((connection) => serve_mail (connection, smtp));
+    service.start ();
+    mail_servers.add (service);
+    return port;
+}
+
+/* The mail sources of this kind that the registry holds */
+private uint sources_with (E.SourceRegistry registry, string extension) {
+    return registry.list_sources (extension).length ();
+}
+
+private void test_save_mail () {
+    // The servers accept from a thread of their own: saving talks to them with some blocking calls
+    uint16 imap_port = 0;
+    uint16 smtp_port = 0;
+    var started = 0;
+    server_context.invoke (() => {
+        imap_port = start_mail_server (false);
+        smtp_port = start_mail_server (true);
+        AtomicInt.set (ref started, 1);
+        return Source.REMOVE;
+    });
+    wait_for (() => AtomicInt.get (ref started) == 1);
+
+    E.SourceRegistry registry;
+    try {
+        registry = new E.SourceRegistry.sync (null);
+    } catch (Error e) {
+        error (e.message);
+    }
+    // evolution-data-server has sources of its own, so only new ones matter
+    var identities = sources_with (registry, E.SOURCE_EXTENSION_MAIL_IDENTITY);
+    var transports = sources_with (registry, E.SOURCE_EXTENSION_MAIL_TRANSPORT);
+
+    row_button ("Kim's mail", "Edit this account").clicked ();
+    var dialog = wait_for_window (typeof (OnlineAccounts.ImapDialog));
+    type_into (dialog, "Password", "test-only");
+    button (dialog, "Next").clicked ();
+    wait_for (() => find_label (dialog, "Server URL:") != null);
+
+    type_into (dialog, "Server URL:", "127.0.0.1");
+    type_into (dialog, "Server URL:", "127.0.0.1", 1);
+    ((Gtk.ComboBox) field (dialog, "Encryption:")).active = 0;
+    ((Gtk.ComboBox) field (dialog, "Encryption:", 1)).active = 0;
+    ((Gtk.SpinButton) field (dialog, "Port:")).value = imap_port;
+    ((Gtk.SpinButton) field (dialog, "Port:", 1)).value = smtp_port;
+    button (dialog, "Log In").clicked ();
+
+    // The account's own parts are written to, and no others appear
+    var account = registry.ref_source ("mail-account");
+    wait_for (() => {
+        account = registry.ref_source ("mail-account");
+        var transport = registry.ref_source ("mail-transport");
+        var mail = (E.SourceMailAccount) account.get_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT);
+        var sending = (E.SourceAuthentication) transport.get_extension (E.SOURCE_EXTENSION_AUTHENTICATION);
+        return sources_with (registry, E.SOURCE_EXTENSION_MAIL_TRANSPORT) > transports || sending.port == smtp_port
+            && mail.identity_uid != "";
+    });
+    assert_cmpuint (sources_with (registry, E.SOURCE_EXTENSION_MAIL_IDENTITY), CompareOperator.EQ, identities);
+    assert_cmpuint (sources_with (registry, E.SOURCE_EXTENSION_MAIL_TRANSPORT), CompareOperator.EQ, transports);
+    assert_cmpstr (((E.SourceMailAccount) account.get_extension (E.SOURCE_EXTENSION_MAIL_ACCOUNT)).identity_uid,
+        CompareOperator.EQ, "mail-identity");
     dialog.destroy ();
 }
 
@@ -347,6 +468,8 @@ User=kim-out
 
     // The dialogs ask the keyring with blocking calls, so it answers from a thread of its own
     var context = new MainContext ();
+    server_context = context;
+    mail_servers = new GenericArray<SocketService> ();
     var loop = new MainLoop (context);
     var ready = 0;
     var keyring = new Thread<void> ("keyring", () => {
@@ -354,6 +477,7 @@ User=kim-out
         try {
             var bus = Bus.get_sync (BusType.SESSION);
             bus.register_object ("/org/freedesktop/secrets", new FakeSecrets ());
+            bus.register_object ("/org/freedesktop/secrets/aliases/default", new FakeCollection ());
             bus.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
                 new Variant ("(su)", "org.freedesktop.secrets", 0), null, DBusCallFlags.NONE, -1);
         } catch (Error e) {
@@ -374,6 +498,7 @@ User=kim-out
     Test.add_func ("/accounts/rows", test_rows);
     Test.add_func ("/accounts/add-menu", test_add_menu);
     Test.add_func ("/accounts/edit-mail", test_edit_mail);
+    Test.add_func ("/accounts/save-mail", test_save_mail);
     Test.add_func ("/accounts/edit-caldav", test_edit_caldav);
     Test.add_func ("/accounts/remove", test_remove);
     var result = Test.run ();
