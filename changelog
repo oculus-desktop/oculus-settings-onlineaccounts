@@ -1,0 +1,34 @@
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-9
+- ci: new code is covered to 80%%
+- Oculus Desktop accounts
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-8
+- test: give each case the accounts page anew through a fixture
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-7
+- fix: update a mail account's own identity and transport when editing it
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-6
+- fix: keep the SMTP user name when editing a mail account without its password
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-5
+- test: give each test program a GTestDBus bus of its own
+- test: use GLib's test assertions
+- fix: edit accounts that have no stored password; test the account list
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-4
+- ci: release from a green main
+- test: cover the CalDAV, IMAP and finalize dialogs; run tests in CI
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-3
+- Describe every settings page
+
+* Tue Dec 08 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-2
+- Closing a Google or Microsoft account dialog no longer shows an "Edit account failed" error
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-1
+- Oculus Desktop 27.0: version and tag 27.0-1 (upstream base 8.0.2); app IDs are com.oculusdesktop.*
+
+* Thu Dec 03 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-1
+- Initial package from tag 8.0.2
+
