@@ -21,11 +21,11 @@ BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(goa-1.0)
 BuildRequires:  pkgconfig(goa-backend-1.0)
 BuildRequires:  pkgconfig(gobject-2.0)
-BuildRequires:  pkgconfig(granite-7)
+BuildRequires:  pkgconfig(granite-9)
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(libadwaita-1)
 BuildRequires:  pkgconfig(libedataserver-1.2)
-BuildRequires:  pkgconfig(switchboard-3)
+BuildRequires:  pkgconfig(orbylissettings)
 Requires:       evolution-data-server
 Requires:       gnome-online-accounts
 Requires:       gnome-online-accounts-gtk
@@ -60,7 +60,7 @@ xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- meson test -C %{_vpat
 
 %files -f com.oculusdesktop.settings.onlineaccounts.lang
 %license LICENSE
-%{_libdir}/switchboard-3/
+%{_libdir}/orbylissettings/
 %{_datadir}/icons/hicolor/128x128/apps/com.oculusdesktop.settings.onlineaccounts.svg
 %{_datadir}/icons/hicolor/128x128@2/apps/com.oculusdesktop.settings.onlineaccounts.svg
 %{_datadir}/icons/hicolor/32x32/apps/com.oculusdesktop.settings.onlineaccounts.svg

@@ -55,7 +55,7 @@ public class OnlineAccounts.FinalizePage : Adw.NavigationPage {
             max_width_chars = 50,
             use_markup = true
         };
-        title_label.add_css_class (Granite.STYLE_CLASS_H1_LABEL);
+        title_label.add_css_class ("title-1");
 
         description_label = new Gtk.Label ("") {
             halign = CENTER,
@@ -64,7 +64,7 @@ public class OnlineAccounts.FinalizePage : Adw.NavigationPage {
             max_width_chars = 50,
             use_markup = true
         };
-        description_label.add_css_class (Granite.STYLE_CLASS_DIM_LABEL);
+        description_label.add_css_class ("dim-label");
 
         var content_box = new Gtk.Box (VERTICAL, 0);
         content_box.append (overlay);
@@ -74,7 +74,7 @@ public class OnlineAccounts.FinalizePage : Adw.NavigationPage {
         back_button = new Gtk.Button.with_label (_("Back"));
 
         close_button = new Gtk.Button.with_label (_("Close"));
-        close_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+        close_button.add_css_class ("suggested-action");
 
         var action_area = new Gtk.Box (HORIZONTAL, 0) {
             valign = END,

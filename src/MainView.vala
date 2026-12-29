@@ -104,10 +104,10 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
             child = add_button_content,
             margin_top = 3
         };
-        add_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+        add_button.add_css_class ("flat");
 
         var action_bar = new Gtk.ActionBar ();
-        action_bar.add_css_class (Granite.STYLE_CLASS_FLAT);
+        action_bar.add_css_class ("flat");
         action_bar.pack_start (add_button);
 
         var grid = new Gtk.Grid ();
@@ -182,23 +182,23 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
         var image = new Gtk.Image.from_icon_name ("onlineaccounts-oculus") {
             use_fallback = true
         };
-        image.add_css_class (Granite.STYLE_CLASS_LARGE_ICONS);
+        image.add_css_class ("large-icons");
 
         var label = new Gtk.Label (name) {
             halign = Gtk.Align.START,
             hexpand = true
         };
-        label.add_css_class (Granite.STYLE_CLASS_H3_LABEL);
+        label.add_css_class ("title-3");
 
         var edit_button = new Gtk.Button.from_icon_name ("document-edit-symbolic") {
             tooltip_text = _("Edit this account")
         };
-        edit_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+        edit_button.add_css_class ("flat");
 
         var remove_button = new Gtk.Button.from_icon_name ("edit-delete-symbolic") {
             tooltip_text = _("Remove this account")
         };
-        remove_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+        remove_button.add_css_class ("flat");
 
         var grid = new Gtk.Grid () {
             column_spacing = 6,
@@ -251,7 +251,7 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
         };
 
         var accept_button = (Gtk.Button) message_dialog.add_button (_("Remove Account"), Gtk.ResponseType.ACCEPT);
-        accept_button.add_css_class (Granite.STYLE_CLASS_DESTRUCTIVE_ACTION);
+        accept_button.add_css_class ("destructive-action");
 
         message_dialog.response.connect ((res) => {
             if (res == Gtk.ResponseType.ACCEPT) {
@@ -288,7 +288,7 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
             halign = Gtk.Align.START,
             hexpand = true
         };
-        label.add_css_class (Granite.STYLE_CLASS_H3_LABEL);
+        label.add_css_class ("title-3");
 
         var image = new Gtk.Image.from_icon_name (icon_name) {
             use_fallback = true
@@ -305,12 +305,12 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
                 }
             });
         }
-        image.add_css_class (Granite.STYLE_CLASS_LARGE_ICONS);
+        image.add_css_class ("large-icons");
 
         var remove_button = new Gtk.Button.from_icon_name ("edit-delete-symbolic") {
             tooltip_text = _("Remove this account")
         };
-        remove_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+        remove_button.add_css_class ("flat");
 
         Gtk.Button? edit_button = null;
         if (
@@ -324,7 +324,7 @@ public class OnlineAccounts.MainView : Switchboard.SettingsPage {
             edit_button = new Gtk.Button.from_icon_name ("document-edit-symbolic") {
                 tooltip_text = _("Edit this account")
             };
-            edit_button.add_css_class (Granite.STYLE_CLASS_FLAT);
+            edit_button.add_css_class ("flat");
         }
 
         var grid = new Gtk.Grid () {

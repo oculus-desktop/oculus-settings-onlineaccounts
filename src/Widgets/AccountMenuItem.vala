@@ -34,15 +34,15 @@ public class OnlineAccounts.AccountMenuItem : Gtk.Button {
         var label = new Gtk.Label (primary_label) {
             halign = Gtk.Align.START
         };
-        label.add_css_class (Granite.STYLE_CLASS_H3_LABEL);
+        label.add_css_class ("title-3");
 
         var description = new Gtk.Label (secondary_label) {
             halign = Gtk.Align.START
         };
-        description.add_css_class (Granite.STYLE_CLASS_SMALL_LABEL);
+        description.add_css_class ("small-label");
 
         var image = new Gtk.Image.from_icon_name (custom_icon_name);
-        image.add_css_class (Granite.STYLE_CLASS_LARGE_ICONS);
+        image.add_css_class ("large-icons");
 
         var grid = new Gtk.Grid () {
             column_spacing = 6
@@ -52,6 +52,6 @@ public class OnlineAccounts.AccountMenuItem : Gtk.Button {
         grid.attach (description, 1, 1);
 
         child = grid;
-        add_css_class (Granite.STYLE_CLASS_MENUITEM);
+        add_css_class ("menuitem");
     }
 }

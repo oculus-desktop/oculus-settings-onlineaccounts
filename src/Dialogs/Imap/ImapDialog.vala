@@ -219,7 +219,7 @@ public class OnlineAccounts.ImapDialog : PagedDialog {
         save_button = new Gtk.Button.with_label (_("Log In")) {
             sensitive = false
         };
-        save_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+        save_button.add_css_class ("suggested-action");
 
         var action_area = new Gtk.Box (HORIZONTAL, 0) {
             valign = END,

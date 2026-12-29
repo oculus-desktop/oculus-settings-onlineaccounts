@@ -34,7 +34,7 @@ private class ValidationMessage : Gtk.Box {
             wrap = true,
             xalign = 1
         };
-        label_widget.add_css_class (Granite.STYLE_CLASS_SMALL_LABEL);
+        label_widget.add_css_class ("small-label");
 
         var revealer = new Gtk.Revealer () {
             child = label_widget,

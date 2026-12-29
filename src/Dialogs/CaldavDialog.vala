@@ -49,7 +49,7 @@ public class OnlineAccounts.CaldavDialog : PagedDialog {
         };
 
         url_message_revealer = new ValidationMessage (_("Invalid URL"));
-        url_message_revealer.label_widget.add_css_class (Granite.STYLE_CLASS_ERROR);
+        url_message_revealer.label_widget.add_css_class ("error");
 
         username_entry = new Granite.ValidatedEntry ();
         username_entry.update_property (Gtk.AccessibleProperty.REQUIRED, true, -1);
@@ -73,7 +73,7 @@ public class OnlineAccounts.CaldavDialog : PagedDialog {
         login_button = new Gtk.Button.with_label (_("Log In")) {
             sensitive = false
         };
-        login_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+        login_button.add_css_class ("suggested-action");
 
         var action_area = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) {
             margin_top = 24,
@@ -131,7 +131,7 @@ public class OnlineAccounts.CaldavDialog : PagedDialog {
         var calendar_page_back_button = new Gtk.Button.with_label (_("Back"));
 
         save_configuration_button = new Gtk.Button.with_label (_("Save"));
-        save_configuration_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+        save_configuration_button.add_css_class ("suggested-action");
 
         var calendar_page_action_area = new Gtk.Box (HORIZONTAL, 0) {
             margin_top = 24,
@@ -624,7 +624,7 @@ public class OnlineAccounts.CaldavDialog : PagedDialog {
 
         construct {
             var name_entry = new Gtk.Label (source.display_name);
-            name_entry.add_css_class (Granite.STYLE_CLASS_ACCENT);
+            name_entry.add_css_class ("accent");
 
             var box = new Gtk.Box (HORIZONTAL, 6) {
                 margin_top = 6,

@@ -89,7 +89,7 @@ public class OnlineAccounts.ImapLoginPage : Adw.NavigationPage {
         next_button = new Gtk.Button.with_label (_("Next")) {
             sensitive = false
         };
-        next_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+        next_button.add_css_class ("suggested-action");
 
         var action_area = new Gtk.Box (HORIZONTAL, 0) {
             margin_top = 24,
